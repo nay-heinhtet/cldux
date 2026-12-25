@@ -3,7 +3,7 @@
 
 use crate::app::App;
 use crate::window::Win;
-use cmux_linux_core::hints::{self, Pick};
+use cldux_core::hints::{self, Pick};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use std::rc::Rc;
@@ -28,7 +28,7 @@ fn is_target(w: &gtk::Widget) -> bool {
         || w.is::<gtk::SearchEntry>()
         || w.is::<gtk::Picture>()
         || w.is::<vte4::Terminal>()
-        || w.has_css_class("cmux-tab")
+        || w.has_css_class("cldux-tab")
 }
 
 fn collect(w: &gtk::Widget, out: &mut Vec<gtk::Widget>) {
@@ -39,7 +39,7 @@ fn collect(w: &gtk::Widget, out: &mut Vec<gtk::Widget>) {
         out.push(w.clone());
         // A button's own children (icons, labels) are part of it, except a
         // tab, whose close button is a separate target.
-        if !w.has_css_class("cmux-tab") {
+        if !w.has_css_class("cldux-tab") {
             return;
         }
     }
@@ -85,7 +85,7 @@ impl App {
         let mut badges = Vec::new();
         for ((_, x, y), l) in placed.iter().zip(&labels) {
             let badge = gtk::Label::new(Some(&l.to_uppercase()));
-            badge.add_css_class("cmux-hint");
+            badge.add_css_class("cldux-hint");
             win.hint_layer.put(&badge, *x as f64 + 2.0, *y as f64 + 2.0);
             badges.push(badge);
         }
@@ -159,7 +159,7 @@ impl App {
                 list.select_row(Some(row));
             }
             row.activate();
-        } else if t.has_css_class("cmux-tab") {
+        } else if t.has_css_class("cldux-tab") {
             // Tab boxes are named "tab:<pane>:<surface>".
             let name = t.widget_name();
             let parts: Vec<&str> = name.split(':').collect();

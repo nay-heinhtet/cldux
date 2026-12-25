@@ -8,7 +8,7 @@ D="$(cd "$(dirname "$0")/.." && pwd)"; C="$D/scripts/ctl.sh"
 "$C" "$S" test-action "@0 select $IDX"; sleep 1.5
 "$C" "$S" screenshot "$D/evidence/$TAG-before.png#0"
 sleep 22   # let the periodic capture run
-AP=$(cat "$XDG_RUNTIME_DIR/cmux-linux-$S.pid"); SP=$(cmux-tui server status --session "$S" | awk '/^pid/{print $2}')
+AP=$(cat "$XDG_RUNTIME_DIR/cldux-$S.pid"); SP=$(cmux-tui server status --session "$S" | awk '/^pid/{print $2}')
 kill -9 "$AP" "$SP"
 if [ "$MODE" = "--reboot" ]; then
   for p in $(pgrep -f '__terminal-host'); do
@@ -22,4 +22,4 @@ sleep 1.5
 "$D/scripts/dev.sh" start "$S"; sleep 4
 "$C" "$S" test-action "@0 select $IDX"; sleep 2
 "$C" "$S" screenshot "$D/evidence/$TAG-after.png#0"
-grep 'rebuilt' "$XDG_RUNTIME_DIR/cmux-linux-$S.log" || true
+grep 'rebuilt' "$XDG_RUNTIME_DIR/cldux-$S.log" || true

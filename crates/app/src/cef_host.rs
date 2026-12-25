@@ -7,7 +7,7 @@
 //! server, the CLI and agents can script the same page.
 
 use cef::*;
-use cmux_linux_core::browser_keys;
+use cldux_core::browser_keys;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use serde_json::{Value, json};
@@ -122,7 +122,7 @@ wrap_display_handler! {
             let main = frame.map(|f| f.is_main() != 0).unwrap_or(true);
             if let (true, Some(v), Some(u)) = (main, view(&self.tab), url) {
                 let u = u.to_string();
-                if !v.entry.has_focus() && !u.starts_with("about:blank#cmux-tab=") {
+                if !v.entry.has_focus() && !u.starts_with("about:blank#cldux-tab=") {
                     v.entry.set_text(&u);
                 }
                 *v.url.borrow_mut() = u;
@@ -190,7 +190,7 @@ wrap_client! {
 
 /// Directory holding libcef.so and its resources, found from this process.
 fn cef_dir() -> Option<std::path::PathBuf> {
-    if let Ok(d) = std::env::var("CMUX_LINUX_CEF_DIR") {
+    if let Ok(d) = std::env::var("CLDUX_CEF_DIR") {
         return Some(d.into());
     }
     let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
@@ -202,8 +202,8 @@ fn cef_dir() -> Option<std::path::PathBuf> {
 pub fn profile_dir() -> std::path::PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| cmux_linux_core::state::home().join(".local/share"))
-        .join("cmux-linux/cef-profile")
+        .unwrap_or_else(|| cldux_core::state::home().join(".local/share"))
+        .join("cldux/cef-profile")
 }
 
 fn free_port() -> u16 {
@@ -237,12 +237,12 @@ pub fn ensure_started(session: &str) -> bool {
         browser_subprocess_path: exe.as_str().into(),
         resources_dir_path: dir.to_string_lossy().as_ref().into(),
         locales_dir_path: dir.join("locales").to_string_lossy().as_ref().into(),
-        log_severity: LogSeverity::from(if std::env::var_os("CMUX_LINUX_CEF_VERBOSE").is_some() { sys::cef_log_severity_t::LOGSEVERITY_VERBOSE } else { sys::cef_log_severity_t::LOGSEVERITY_ERROR }),
+        log_severity: LogSeverity::from(if std::env::var_os("CLDUX_CEF_VERBOSE").is_some() { sys::cef_log_severity_t::LOGSEVERITY_VERBOSE } else { sys::cef_log_severity_t::LOGSEVERITY_ERROR }),
         ..Default::default()
     };
     let mut app = HostApp::new();
     if initialize(Some(args.as_main_args()), Some(&settings), Some(&mut app), std::ptr::null_mut()) != 1 {
-        eprintln!("cmux-linux: CEF failed to initialize");
+        eprintln!("cldux: CEF failed to initialize");
         return false;
     }
     glib::timeout_add_local(std::time::Duration::from_millis(8), || {
@@ -425,10 +425,10 @@ pub fn set_search(engine: &str, custom: &str) {
 /// schemes and special pages pass through.
 pub fn normalize_url(input: &str) -> String {
     let t = input.trim();
-    if cmux_linux_core::settings::looks_like_search(t) {
+    if cldux_core::settings::looks_like_search(t) {
         return SEARCH.with(|s| {
             let s = s.borrow();
-            cmux_linux_core::settings::search_url(&s.0, &s.1, t)
+            cldux_core::settings::search_url(&s.0, &s.1, t)
         });
     }
     if t.contains("://") || ["about:", "file:", "data:", "chrome:", "devtools:"].iter().any(|p| t.starts_with(p)) {
@@ -475,7 +475,7 @@ fn set_proxy(ctx: &RequestContext, port: u16) {
     let Some(value) = value_create() else { return };
     value.set_dictionary(Some(&mut dict));
     if let Err(e) = raw_set_preference(ctx, "proxy", value) {
-        eprintln!("cmux-linux: proxy preference for :{port}: {e}");
+        eprintln!("cldux: proxy preference for :{port}: {e}");
     }
 }
 
@@ -540,7 +540,7 @@ pub fn widget_for(app: &Rc<CmuxApp>, tab_id: &str, surface: u64, url: Option<&st
     let mut client = HostClient::new(Render::new(t.clone()), Display::new(t.clone()), Load::new(t.clone()), Life::new(t.clone()));
     let bs = BrowserSettings { windowless_frame_rate: 60, ..Default::default() };
     // A unique first URL lets us find this browser's DevTools target id.
-    let marker = format!("about:blank#cmux-tab={tab_id}");
+    let marker = format!("about:blank#cldux-tab={tab_id}");
     let rc = proxy.and_then(proxied_context);
     let mut create = {
         let tab = tab_id.to_string();
@@ -582,7 +582,7 @@ pub fn widget_for(app: &Rc<CmuxApp>, tab_id: &str, surface: u64, url: Option<&st
 fn resolve_target(_app: &Rc<CmuxApp>, tab_id: &str, _attempt: u32) {
     let tab_id = tab_id.to_string();
     glib::spawn_future_local(async move {
-        let marker = format!("#cmux-tab={tab_id}");
+        let marker = format!("#cldux-tab={tab_id}");
         for _ in 0..100 {
             if view(&tab_id).is_none() {
                 return;
@@ -608,7 +608,7 @@ fn resolve_target(_app: &Rc<CmuxApp>, tab_id: &str, _attempt: u32) {
             }
             glib::timeout_future(std::time::Duration::from_millis(100)).await;
         }
-        eprintln!("cmux-linux: no DevTools target for {tab_id}");
+        eprintln!("cldux: no DevTools target for {tab_id}");
     });
 }
 
@@ -641,18 +641,18 @@ fn register_with(endpoint: &str) {
             let Some(c) = st.provider.as_mut() else { return };
             let mut req = serde_json::Map::new();
             req.insert("cmd".into(), json!("register-browser-provider"));
-            req.insert("provider_id".into(), json!(format!("cmux-linux-{}", std::process::id())));
+            req.insert("provider_id".into(), json!(format!("cldux-{}", std::process::id())));
             req.insert("endpoint".into(), json!(endpoint));
             req.insert("authentication".into(), json!("none"));
             req.insert("targets".into(), json!(targets));
             match c.request_raw(req) {
                 Ok(v) if v.get("ok") == Some(&Value::Bool(false)) => {
-                    eprintln!("cmux-linux: register-browser-provider: {}", v.get("error").cloned().unwrap_or_default());
+                    eprintln!("cldux: register-browser-provider: {}", v.get("error").cloned().unwrap_or_default());
                     return;
                 }
                 Ok(_) => return,
                 Err(e) => {
-                    eprintln!("cmux-linux: provider connection: {e}");
+                    eprintln!("cldux: provider connection: {e}");
                     st.provider = None;
                     if attempt == 1 {
                         return;
@@ -742,11 +742,11 @@ impl BrowserView {
 
 fn build_view(app: &Rc<CmuxApp>, tab_id: &str) -> Rc<BrowserView> {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.add_css_class("cmux-browser");
+    root.add_css_class("cldux-browser");
     root.set_hexpand(true);
     root.set_vexpand(true);
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-    bar.add_css_class("cmux-browser-bar");
+    bar.add_css_class("cldux-browser-bar");
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
     back.set_tooltip_text(Some("Back"));
     let forward = gtk::Button::from_icon_name("go-next-symbolic");
@@ -776,7 +776,7 @@ fn build_view(app: &Rc<CmuxApp>, tab_id: &str) -> Rc<BrowserView> {
     let area = gtk::Box::new(gtk::Orientation::Vertical, 0);
     area.set_hexpand(true);
     area.set_vexpand(true);
-    area.add_css_class("cmux-browser-area");
+    area.add_css_class("cldux-browser-area");
     area.append(&picture);
     picture.set_focusable(true);
     picture.set_can_target(true);
@@ -1111,11 +1111,11 @@ impl BrowserView {
     /// move tab) to the toolbar, once.
     pub fn add_menu(&self, menu: &gtk::gio::MenuModel) {
         let Some(bar) = self.root.first_child().and_then(|b| b.downcast::<gtk::Box>().ok()) else { return };
-        if bar.last_child().is_some_and(|c| c.widget_name() == "cmux-browser-menu") {
+        if bar.last_child().is_some_and(|c| c.widget_name() == "cldux-browser-menu") {
             return;
         }
         let b = gtk::MenuButton::new();
-        b.set_widget_name("cmux-browser-menu");
+        b.set_widget_name("cldux-browser-menu");
         b.set_icon_name("view-more-symbolic");
         b.add_css_class("flat");
         b.set_menu_model(Some(menu));

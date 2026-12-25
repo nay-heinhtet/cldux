@@ -1,4 +1,4 @@
-//! The pure parts of the tmux compatibility shim used by `cmux claude-teams`
+//! The pure parts of the tmux compatibility shim used by `cldux claude-teams`
 //! (Mac `CMUXCLI+TmuxCompat*`): argument parsing, `#{…}` formats and
 //! `send-keys` key names. Claude Code's teammate mode drives tmux; the shim
 //! turns those calls into cmux splits. tmux pane ids are `%<pane>` and window

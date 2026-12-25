@@ -1,7 +1,12 @@
 //! Notification panel logic (Mac `NotificationsPage`, `FeedJumpResolver`).
 
 /// Stable client id used for `notification.ack` read state.
-pub const CLIENT_ID: &str = "cmux-linux";
+pub const CLIENT_ID: &str = "cldux";
+
+/// Whether this app, under either of its names, has read a notification.
+pub fn read_here(read_by: &[String]) -> bool {
+    read_by.iter().any(|c| c == CLIENT_ID || c == crate::carry::OLD_FRONTEND)
+}
 
 /// Short age label: "now", "5m", "2h", "3d".
 pub fn relative_time(now_ms: u64, at_ms: u64) -> String {

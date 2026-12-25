@@ -28,9 +28,9 @@ pub fn last_prompt(lines: &[String]) -> Option<usize> {
 
 /// The newest image in the screenshot folders (Spectacle, GNOME).
 pub fn last_screenshot() -> Option<std::path::PathBuf> {
-    let home = cmux_linux_core::state::home();
+    let home = cldux_core::state::home();
     let pics = std::process::Command::new("xdg-user-dir").arg("PICTURES").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| !s.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| home.join("Pictures"));
-    let dirs: Vec<std::path::PathBuf> = match std::env::var_os("CMUX_LINUX_SCREENSHOT_DIR") {
+    let dirs: Vec<std::path::PathBuf> = match std::env::var_os("CLDUX_SCREENSHOT_DIR") {
         Some(d) => vec![d.into()],
         None => vec![pics.join("Screenshots"), pics.clone(), home.join("Desktop")],
     };
@@ -92,7 +92,7 @@ impl App {
         let (this, w) = (self.clone(), win.clone());
         cb.read_texture_async(None::<&gtk::gio::Cancellable>, move |r| {
             let Ok(Some(tex)) = r else { return };
-            let dir = glib::user_runtime_dir().join("cmux-images");
+            let dir = glib::user_runtime_dir().join("cldux-images");
             let _ = std::fs::create_dir_all(&dir);
             let p = dir.join(format!("paste-{}.png", glib::real_time()));
             if tex.save_to_png(&p).is_ok() {
@@ -112,7 +112,7 @@ impl App {
         let Some(tid) = tid else { return };
         let params = json!({"machine": "current", "session": "current", "terminal": tid, "delta_rows": -rows_from_bottom});
         if let Err(e) = self.raw_operation("terminal.viewport.scroll", params, false) {
-            eprintln!("cmux-linux: jump to prompt: {e}");
+            eprintln!("cldux: jump to prompt: {e}");
         }
     }
 

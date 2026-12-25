@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::transcripts;
+use cldux_core::transcripts;
 use gtk::{gdk, glib};
 use serde_json::{Map, Value, json};
 use std::rc::Rc;
@@ -36,7 +36,7 @@ impl FindBar {
         let revealer = gtk::Revealer::new();
         revealer.set_transition_type(gtk::RevealerTransitionType::SlideDown);
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        bar.add_css_class("cmux-find-bar");
+        bar.add_css_class("cldux-find-bar");
         let entry = gtk::SearchEntry::new();
         entry.set_placeholder_text(Some("Find"));
         entry.set_hexpand(true);
@@ -499,7 +499,7 @@ fn hit_row(h: &SearchHit) -> gtk::Box {
     texts.append(&s);
     row.append(&texts);
     let k = gtk::Label::new(Some(&h.kind));
-    k.add_css_class("cmux-palette-kind");
+    k.add_css_class("cldux-palette-kind");
     row.append(&k);
     row
 }

@@ -5,7 +5,7 @@
 
 use crate::app::App;
 use crate::terminal::TermView;
-use cmux_linux_core::model::{Layout, Pane, Screen, SplitDir};
+use cldux_core::model::{Layout, Pane, Screen, SplitDir};
 use gtk::glib;
 use gtk::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -64,7 +64,7 @@ pub struct BuildCtx<'a> {
     pub selected_tab: &'a RefCell<HashMap<u64, u64>>,
     pub focused_pane: Option<u64>,
     /// Set when the workspace is in canvas layout.
-    pub canvas: Option<cmux_linux_core::canvas::CanvasState>,
+    pub canvas: Option<cldux_core::canvas::CanvasState>,
 }
 
 pub fn update_workspace(view: &Rc<WorkspaceView>, screen: Option<&Screen>, ctx: &BuildCtx) {
@@ -248,11 +248,11 @@ fn apply_ratios(view: &WorkspaceView, layout: &Layout) {
 
 pub fn pane_widget(view: &Rc<WorkspaceView>, pane: u64, ctx: &BuildCtx) -> gtk::Widget {
     let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    frame.add_css_class("cmux-pane");
+    frame.add_css_class("cldux-pane");
     frame.set_hexpand(true);
     frame.set_vexpand(true);
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    bar.add_css_class("cmux-tabbar");
+    bar.add_css_class("cldux-tabbar");
     let tabs_box = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     let tabs_scroll = gtk::ScrolledWindow::new();
     tabs_scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
@@ -263,13 +263,13 @@ pub fn pane_widget(view: &Rc<WorkspaceView>, pane: u64, ctx: &BuildCtx) -> gtk::
     let win = ctx.win_id.to_string();
     for (icon, tip, action) in [
         ("list-add-symbolic", "New Tab", "tab"),
-        ("cmux-split-right-symbolic", "Split Right", "right"),
-        ("cmux-split-down-symbolic", "Split Down", "down"),
+        ("cldux-split-right-symbolic", "Split Right", "right"),
+        ("cldux-split-down-symbolic", "Split Down", "down"),
     ] {
         let b = gtk::Button::from_icon_name(icon);
         b.set_tooltip_text(Some(tip));
         b.add_css_class("flat");
-        b.add_css_class("cmux-tabbar-button");
+        b.add_css_class("cldux-tabbar-button");
         let app = app.clone();
         let win = win.clone();
         b.connect_clicked(move |_| {
@@ -284,7 +284,7 @@ pub fn pane_widget(view: &Rc<WorkspaceView>, pane: u64, ctx: &BuildCtx) -> gtk::
     }
     let stack = gtk::Stack::new();
     // Focus / attention outlines are drawn on this body, not on the whole pane.
-    stack.add_css_class("cmux-pane-body");
+    stack.add_css_class("cldux-pane-body");
     stack.set_hexpand(true);
     stack.set_vexpand(true);
     // The pane body sits in an overlay so a drag can show where a dropped
@@ -299,7 +299,7 @@ pub fn pane_widget(view: &Rc<WorkspaceView>, pane: u64, ctx: &BuildCtx) -> gtk::
     // A full-size layer that paints the drop rectangle itself, so showing
     // or moving it is a redraw, never a relayout.
     let hint = gtk::DrawingArea::new();
-    hint.add_css_class("cmux-drop-zone");
+    hint.add_css_class("cldux-drop-zone");
     hint.set_can_target(false);
     let rect: Rc<Cell<Option<(f64, f64, f64, f64)>>> = Rc::new(Cell::new(None));
     let r = rect.clone();
@@ -366,7 +366,7 @@ fn update_pane(pv: &Rc<PaneView>, pane: &Pane, ctx: &BuildCtx) {
     }
     for tab in pane.tabs.iter().filter(|_| rebuild_bar) {
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        b.add_css_class("cmux-tab");
+        b.add_css_class("cldux-tab");
         b.set_widget_name(&format!("tab:{}:{}", pane.id, tab.surface));
         if Some(tab.surface) == selected {
             b.add_css_class("active");
@@ -381,7 +381,7 @@ fn update_pane(pv: &Rc<PaneView>, pane: &Pane, ctx: &BuildCtx) {
         b.append(&label);
         let close = gtk::Button::from_icon_name("window-close-symbolic");
         close.add_css_class("flat");
-        close.add_css_class("cmux-tab-close");
+        close.add_css_class("cldux-tab-close");
         close.set_visible(!hide_close);
         close.set_tooltip_text(Some("Close Tab"));
         let app = Rc::downgrade(ctx.app);
@@ -485,7 +485,7 @@ fn install_tab_drag(b: &gtk::Box, pane: u64, surface: u64) {
     let src = gtk::DragSource::new();
     src.set_actions(gtk::gdk::DragAction::MOVE);
     src.connect_prepare(move |_, _, _| {
-        let v = glib::BoxedAnyObject::new(cmux_linux_core::panedrop::payload(pane, surface));
+        let v = glib::BoxedAnyObject::new(cldux_core::panedrop::payload(pane, surface));
         Some(gtk::gdk::ContentProvider::for_value(&v.to_value()))
     });
     let bw = b.downgrade();
@@ -499,7 +499,7 @@ fn install_tab_drag(b: &gtk::Box, pane: u64, surface: u64) {
 
 /// Every pane takes tab drops in five zones and shows the half it will take.
 fn install_pane_drop(frame: &gtk::Box, hint: &gtk::DrawingArea, rect: Rc<Cell<Option<(f64, f64, f64, f64)>>>, target: u64, ctx: &BuildCtx) {
-    use cmux_linux_core::panedrop::{overlay, parse_payload, zone};
+    use cldux_core::panedrop::{overlay, parse_payload, zone};
     let drop = gtk::DropTarget::new(glib::BoxedAnyObject::static_type(), gtk::gdk::DragAction::MOVE);
     let show = {
         let (fw, hw, rect) = (frame.downgrade(), hint.downgrade(), rect.clone());

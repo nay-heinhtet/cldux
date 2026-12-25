@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::cmuxjson::{self, LayoutNode, PaletteCommand, Run, WorkspaceDef};
+use cldux_core::cmuxjson::{self, LayoutNode, PaletteCommand, Run, WorkspaceDef};
 use gtk::{gdk, glib};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -30,11 +30,12 @@ struct Item {
 }
 
 fn trust_path() -> PathBuf {
-    cmux_linux_core::state::state_dir().join("trusted-commands.json")
+    cldux_core::state::state_dir().join("trusted-commands.json")
 }
 
 fn global_cmux_json() -> PathBuf {
-    crate::app::settings_path().with_file_name("cmux.json")
+    // The file keeps cmux's name and place, so it is shared with cmux itself.
+    cldux_core::state::config_home().join("cmux/cmux.json")
 }
 
 impl App {
@@ -46,7 +47,7 @@ impl App {
 
     /// Custom commands for the focused terminal's folder, plus config errors.
     pub fn custom_commands(&self, win: &Win) -> (Vec<PaletteCommand>, Vec<(PathBuf, String)>) {
-        let cwd = self.current_surface(win).and_then(|s| self.surface_cwd(s)).unwrap_or_else(|| cmux_linux_core::state::home().to_string_lossy().into());
+        let cwd = self.current_surface(win).and_then(|s| self.surface_cwd(s)).unwrap_or_else(|| cldux_core::state::home().to_string_lossy().into());
         let mut errors = Vec::new();
         let mut load = |p: &Path, project: bool| -> Vec<PaletteCommand> {
             match std::fs::read_to_string(p) {
@@ -195,7 +196,7 @@ impl App {
                         texts.append(&s);
                     }
                     row.append(&texts);
-                    for (text, css) in [(&it.kind, "cmux-palette-kind"), (&it.keys, "cmux-palette-keys")] {
+                    for (text, css) in [(&it.kind, "cldux-palette-kind"), (&it.keys, "cldux-palette-keys")] {
                         if !text.is_empty() {
                             let l = gtk::Label::new(Some(text));
                             l.add_css_class(css);
@@ -304,7 +305,7 @@ impl App {
                 }
                 let mut t = trusted.clone();
                 t.push(fp.clone());
-                let _ = std::fs::create_dir_all(cmux_linux_core::state::state_dir());
+                let _ = std::fs::create_dir_all(cldux_core::state::state_dir());
                 let _ = std::fs::write(trust_path(), serde_json::to_string(&t).unwrap());
                 if let (Some(app), Some(win)) = (this.upgrade(), w.upgrade()) {
                     let mut c = c.clone();
@@ -385,7 +386,7 @@ impl App {
     pub fn build_workspace(self: &Rc<Self>, win: &Rc<Win>, def: &WorkspaceDef, base: &Path) -> Result<(), String> {
         let resolve = |p: &Option<String>| -> Option<String> {
             p.as_ref().map(|c| {
-                let c = c.strip_prefix("~/").map(|r| cmux_linux_core::state::home().join(r)).unwrap_or_else(|| PathBuf::from(c));
+                let c = c.strip_prefix("~/").map(|r| cldux_core::state::home().join(r)).unwrap_or_else(|| PathBuf::from(c));
                 if c.is_absolute() { c } else { base.join(c) }.to_string_lossy().to_string()
             })
         };
@@ -514,8 +515,8 @@ impl App {
 }
 
 /// Split ids on the path that separates consecutive sibling panes.
-fn collect_splits_between(layout: &cmux_linux_core::model::Layout, panes: &[u64], out: &mut Vec<u64>) {
-    use cmux_linux_core::model::Layout;
+fn collect_splits_between(layout: &cldux_core::model::Layout, panes: &[u64], out: &mut Vec<u64>) {
+    use cldux_core::model::Layout;
     fn contains(l: &Layout, p: u64) -> bool {
         match l {
             Layout::Leaf { pane } => *pane == p,

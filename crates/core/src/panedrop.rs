@@ -81,13 +81,13 @@ pub fn plan(src: u64, src_tabs: usize, surface: u64, target: u64, z: Zone) -> Pl
     }
 }
 
-/// Drag payload carried by a tab: `cmux-tab:<pane>:<surface>`.
+/// Drag payload carried by a tab: `cldux-tab:<pane>:<surface>`.
 pub fn payload(pane: u64, surface: u64) -> String {
-    format!("cmux-tab:{pane}:{surface}")
+    format!("cldux-tab:{pane}:{surface}")
 }
 
 pub fn parse_payload(s: &str) -> Option<(u64, u64)> {
-    let mut it = s.strip_prefix("cmux-tab:")?.split(':');
+    let mut it = s.strip_prefix("cldux-tab:")?.split(':');
     let p = it.next()?.parse().ok()?;
     let t = it.next()?.parse().ok()?;
     it.next().is_none().then_some((p, t))
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn payload_round_trips() {
         assert_eq!(parse_payload(&payload(4, 17)), Some((4, 17)));
-        assert_eq!(parse_payload("cmux-tab:4"), None);
+        assert_eq!(parse_payload("cldux-tab:4"), None);
         assert_eq!(parse_payload("file:///x"), None);
     }
 }

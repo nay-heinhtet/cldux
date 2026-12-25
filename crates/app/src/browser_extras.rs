@@ -40,11 +40,11 @@ pub fn grab_text(v: &Value) -> String {
 }
 
 fn screenshot_dir() -> std::path::PathBuf {
-    if let Some(d) = std::env::var_os("CMUX_LINUX_SCREENSHOT_DIR") {
+    if let Some(d) = std::env::var_os("CLDUX_SCREENSHOT_DIR") {
         return d.into();
     }
     let pics = std::process::Command::new("xdg-user-dir").arg("PICTURES").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|s| !s.is_empty());
-    std::path::PathBuf::from(pics.unwrap_or_else(|| cmux_linux_core::state::home().join("Pictures").display().to_string())).join("cmux")
+    std::path::PathBuf::from(pics.unwrap_or_else(|| cldux_core::state::home().join("Pictures").display().to_string())).join("cldux")
 }
 
 impl App {
@@ -52,7 +52,7 @@ impl App {
         let v = self.current_browser(win)?;
         let t = v.target.borrow().clone();
         if t.is_none() {
-            eprintln!("cmux-linux: browser page has no DevTools target yet");
+            eprintln!("cldux: browser page has no DevTools target yet");
         }
         Some((v, t?))
     }
@@ -60,13 +60,13 @@ impl App {
     pub fn browser_focus_mode(&self, win: &Rc<Win>) {
         if let Some(v) = self.current_browser(win) {
             let on = v.toggle_focus_mode();
-            eprintln!("cmux-linux: browser focus mode {on}");
+            eprintln!("cldux: browser focus mode {on}");
         }
     }
 
     pub fn browser_design_mode(&self, win: &Rc<Win>) {
         if let Some(v) = self.current_browser(win) {
-            v.run_js("document.designMode = document.designMode === 'on' ? 'off' : 'on'; console.log('cmux design mode', document.designMode);");
+            v.run_js("document.designMode = document.designMode === 'on' ? 'off' : 'on'; console.log('Cldux design mode', document.designMode);");
         }
     }
 
@@ -95,7 +95,7 @@ impl App {
             if let Some(d) = gdk::Display::default() {
                 d.clipboard().set_text(&out);
             }
-            eprintln!("cmux-linux: react grab copied {}", out.lines().next().unwrap_or(""));
+            eprintln!("cldux: react grab copied {}", out.lines().next().unwrap_or(""));
             w.toasts.add_toast(adw::Toast::new(&format!("{} {}", tr("Copied"), v["component"].as_str().or(v["selector"].as_str()).unwrap_or(""))));
         });
     }
@@ -108,7 +108,7 @@ impl App {
             let data = match r {
                 Ok(v) => v["data"].as_str().map(str::to_string),
                 Err(e) => {
-                    eprintln!("cmux-linux: browser screenshot failed: {e}");
+                    eprintln!("cldux: browser screenshot failed: {e}");
                     w.toasts.add_toast(adw::Toast::new(&format!("{}: {e}", tr("Screenshot failed"))));
                     return;
                 }
@@ -116,13 +116,13 @@ impl App {
             let Some(bytes) = data.and_then(|d| glib::base64_decode(&d).into()) else { return };
             let dir = screenshot_dir();
             let _ = std::fs::create_dir_all(&dir);
-            let name = glib::DateTime::now_local().ok().and_then(|d| d.format("cmux-browser-%Y%m%d-%H%M%S.png").ok()).map(|s| s.to_string()).unwrap_or_else(|| "cmux-browser.png".into());
+            let name = glib::DateTime::now_local().ok().and_then(|d| d.format("cldux-browser-%Y%m%d-%H%M%S.png").ok()).map(|s| s.to_string()).unwrap_or_else(|| "cldux-browser.png".into());
             let path = dir.join(name);
             if std::fs::write(&path, &bytes).is_ok() {
                 if let (Some(d), Ok(tex)) = (gdk::Display::default(), gdk::Texture::from_bytes(&glib::Bytes::from(&bytes))) {
                     d.clipboard().set_texture(&tex);
                 }
-                eprintln!("cmux-linux: browser screenshot {}", path.display());
+                eprintln!("cldux: browser screenshot {}", path.display());
                 w.toasts.add_toast(adw::Toast::new(&format!("{} {}", tr("Screenshot saved to"), path.display())));
             }
         });
@@ -152,7 +152,7 @@ impl App {
     pub fn browser_eval_log(self: &Rc<Self>, win: &Rc<Win>, js: &str) {
         let Some((_, t)) = self.browser_target(win) else { return };
         self.cdp(t, "Runtime.evaluate", json!({"expression": js, "returnByValue": true}), 10, |r| {
-            eprintln!("cmux-linux: bx-eval {}", r.map(|v| v["result"]["value"].to_string()).unwrap_or_else(|e| e));
+            eprintln!("cldux: bx-eval {}", r.map(|v| v["result"]["value"].to_string()).unwrap_or_else(|e| e));
         });
     }
 

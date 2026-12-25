@@ -3,8 +3,8 @@
 //! reload it.
 
 use crate::{Ctx, FRONTEND, R, opt};
-use cmux_linux_core::canvas::{CanvasState, Frame};
-use cmux_linux_core::model::Tree;
+use cldux_core::canvas::{CanvasState, Frame};
+use cldux_core::model::Tree;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -21,7 +21,7 @@ fn save(ctx: &mut Ctx, key: &str, f: impl Fn(&mut CanvasState) -> R<()>) -> R<Ca
         f(st)?;
         let out = st.clone();
         let mut req = json!({"frontend": FRONTEND, "scope": "shared", "subject_key": "canvas", "schema_version": 1,
-            "projection": map, "origin": "cmux-cli", "mutation_id": format!("canvas-cli-{}-{rev}-{attempt}", std::process::id())});
+            "projection": map, "origin": "cldux-cli", "mutation_id": format!("canvas-cli-{}-{rev}-{attempt}", std::process::id())});
         if rev > 0 {
             req["expected_projection_revision"] = json!(rev);
         }
@@ -87,12 +87,12 @@ pub fn run(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
             reply(ctx, &state, json!({"panes": panes}));
         }
         "mode" => {
-            let m = a.iter().find(|x| !x.starts_with("--")).map(|x| x.to_lowercase()).ok_or("usage: cmux canvas mode canvas|splits|toggle")?;
+            let m = a.iter().find(|x| !x.starts_with("--")).map(|x| x.to_lowercase()).ok_or("usage: cldux canvas mode canvas|splits|toggle")?;
             let on = match m.as_str() {
                 "canvas" => true,
                 "splits" => false,
                 "toggle" => !state.canvas,
-                _ => return Err("usage: cmux canvas mode canvas|splits|toggle".into()),
+                _ => return Err("usage: cldux canvas mode canvas|splits|toggle".into()),
             };
             let st = save(ctx, &ws_key, |s| {
                 s.canvas = on;
@@ -115,7 +115,7 @@ pub fn run(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
         }
         "align" => {
             need_canvas(&state)?;
-            let cmd = a.iter().find(|x| !x.starts_with("--")).map(|x| x.to_lowercase()).ok_or("usage: cmux canvas align <command>")?;
+            let cmd = a.iter().find(|x| !x.starts_with("--")).map(|x| x.to_lowercase()).ok_or("usage: cldux canvas align <command>")?;
             let st = save(ctx, &ws_key, |s| s.align(&cmd))?;
             reply(ctx, &st, json!({}));
         }

@@ -119,7 +119,7 @@ fn unix_secs(chrome_us: i64) -> f64 {
 pub fn read_cookies(p: &BrowserProfile, domains: &[String]) -> Result<(Vec<Value>, usize), String> {
     let db = cookie_db(&p.dir).ok_or("no cookie store")?;
     // The browser may hold a lock: read a copy.
-    let tmp = std::env::temp_dir().join(format!("cmux-import-{}.sqlite", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("cldux-import-{}.sqlite", std::process::id()));
     std::fs::copy(&db, &tmp).map_err(|e| format!("{}: {e}", db.display()))?;
     let conn = rusqlite::Connection::open_with_flags(&tmp, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| e.to_string())?;
     let version: i64 = conn.query_row("SELECT value FROM meta WHERE key='version'", [], |r| r.get::<_, String>(0)).ok().and_then(|v| v.parse().ok()).unwrap_or(0);

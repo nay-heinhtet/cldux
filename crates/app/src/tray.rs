@@ -29,12 +29,12 @@ thread_local! {
 }
 
 pub fn title(n: usize) -> String {
-    if n == 0 { "cmux".into() } else { format!("cmux — {n} unread") }
+    if n == 0 { "Cldux".into() } else { format!("Cldux — {n} unread") }
 }
 
 impl App {
     pub fn start_tray(self: &Rc<Self>) {
-        if !self.cfg().bool("notifications.showInMenuBar") || std::env::var_os("CMUX_LINUX_NO_TRAY").is_some() {
+        if !self.cfg().bool("notifications.showInMenuBar") || std::env::var_os("CLDUX_NO_TRAY").is_some() {
             return;
         }
         let Ok(conn) = gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) else { return };
@@ -53,7 +53,7 @@ impl App {
                             app.run_action(&w, "showNotifications", 1);
                         }
                     }
-                    eprintln!("cmux-linux: tray {method}");
+                    eprintln!("cldux: tray {method}");
                 }
                 inv.return_value(None);
             })
@@ -62,14 +62,14 @@ impl App {
                 let _ = &a2;
                 match prop {
                     "Category" => "ApplicationStatus".to_variant(),
-                    "Id" => "cmux".to_variant(),
+                    "Id" => "Cldux".to_variant(),
                     "Title" => title(n).to_variant(),
                     // Never "NeedsAttention": panels blink or bounce the icon for it, and the
                     // unread count (shown in the title) can stay above zero for days.
                     "Status" => "Active".to_variant(),
-                    "IconName" => "com.cmuxterm.CmuxLinux".to_variant(),
+                    "IconName" => "io.github.nay_heinhtet.Cldux".to_variant(),
                     "ItemIsMenu" => false.to_variant(),
-                    "ToolTip" => ("com.cmuxterm.CmuxLinux", Vec::<(i32, i32, Vec<u8>)>::new(), title(n), String::new()).to_variant(),
+                    "ToolTip" => ("io.github.nay_heinhtet.Cldux", Vec::<(i32, i32, Vec<u8>)>::new(), title(n), String::new()).to_variant(),
                     _ => "".to_variant(),
                 }
             })
@@ -91,7 +91,7 @@ impl App {
                 2000,
                 None::<&gio::Cancellable>,
             );
-            eprintln!("cmux-linux: tray registered as {n}: {}", if r.is_ok() { "ok" } else { "no tray host" });
+            eprintln!("cldux: tray registered as {n}: {}", if r.is_ok() { "ok" } else { "no tray host" });
         }, |_, _| {});
         CONN.with(|c| *c.borrow_mut() = Some(conn));
         // Follow the unread count.

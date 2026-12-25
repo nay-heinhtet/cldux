@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 /// Shown in the browser pane, and logged once, when there is no sandbox.
-pub const MISSING: &str = "The browser is off: this system does not let Chromium start its sandbox. Allow unprivileged user namespaces (sysctl kernel.unprivileged_userns_clone=1), then restart cmux.";
+pub const MISSING: &str = "The browser is off: this system does not let Chromium start its sandbox. Allow unprivileged user namespaces (sysctl kernel.unprivileged_userns_clone=1), then restart Cldux.";
 
 /// Chromium's own order: user namespaces first, then the setuid helper
 /// (`chrome-sandbox`) next to the binary. Checked once per run.
@@ -16,7 +16,7 @@ pub fn available() -> bool {
     *AVAILABLE.get_or_init(|| {
         let ok = user_namespaces() || Path::new(&crate::self_exe()).parent().is_some_and(|d| setuid_helper(&d.join("chrome-sandbox")));
         if !ok {
-            eprintln!("cmux-linux: {MISSING}");
+            eprintln!("cldux: {MISSING}");
         }
         ok
     })

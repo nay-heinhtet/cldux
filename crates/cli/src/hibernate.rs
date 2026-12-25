@@ -1,12 +1,12 @@
 //! Agent hibernation (Mac `Sources/AgentHibernation`, docs/agent-hooks.md
-//! "Hibernate or wake one agent"). `cmux agent hibernate surface:N` ends an
+//! "Hibernate or wake one agent"). `cldux agent hibernate surface:N` ends an
 //! idle, off-screen Claude session and leaves a tiny placeholder terminal in
-//! its tab; `cmux agent wake surface:N` (or opening the tab in the app)
+//! its tab; `cldux agent wake surface:N` (or opening the tab in the app)
 //! starts `claude --resume <session>` there, in the same folder. Records live
 //! in the shared `hibernated` projection, keyed by the placeholder's surface.
 
 use crate::{Ctx, FRONTEND, R};
-use cmux_linux_core::model::Tree;
+use cldux_core::model::Tree;
 use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
 
@@ -23,7 +23,7 @@ fn update(ctx: &mut Ctx, f: impl Fn(&mut Map<String, Value>)) -> R<()> {
         let (rev, mut map) = records(ctx)?;
         f(&mut map);
         let mut req = json!({"frontend": FRONTEND, "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
-            "projection": map, "origin": "cmux-cli", "mutation_id": format!("hib-{}-{attempt}-{}", std::process::id(), rev)});
+            "projection": map, "origin": "cldux-cli", "mutation_id": format!("hib-{}-{attempt}-{}", std::process::id(), rev)});
         if rev > 0 {
             req["expected_projection_revision"] = json!(rev);
         }
@@ -50,7 +50,7 @@ fn claude_agent(ctx: &Ctx, terminal: &str) -> Option<(String, String)> {
 
 /// Workspaces shown in any window of this session's app.
 fn visible_workspaces(session: &str) -> Vec<String> {
-    let f = cmux_linux_core::state::WindowsFile::load_from(&cmux_linux_core::state::WindowsFile::path());
+    let f = cldux_core::state::WindowsFile::load_from(&cldux_core::state::WindowsFile::path());
     f.sessions.get(session).map(|ws| ws.iter().filter_map(|w| w.selected.clone()).collect()).unwrap_or_default()
 }
 
@@ -75,13 +75,13 @@ fn agent_program(root: u32) -> Option<String> {
 }
 
 fn surface_arg(a: &[String]) -> R<u64> {
-    let s = a.iter().find(|x| !x.starts_with("--")).ok_or("usage: cmux agent hibernate|wake surface:N")?;
+    let s = a.iter().find(|x| !x.starts_with("--")).ok_or("usage: cldux agent hibernate|wake surface:N")?;
     s.trim_start_matches("surface:").parse().map_err(|_| format!("not a surface: {s}"))
 }
 
 fn placeholder_argv(sid: &str) -> Vec<String> {
     let text = format!(
-        "\\033[2m── Claude session hibernated ──\\033[0m\\r\\n\\r\\nSession {sid} was stopped to free memory.\\r\\nIt resumes when you open this tab, or run: cmux agent wake <this surface>\\r\\n"
+        "\\033[2m── Claude session hibernated ──\\033[0m\\r\\n\\r\\nSession {sid} was stopped to free memory.\\r\\nIt resumes when you open this tab, or run: cldux agent wake <this surface>\\r\\n"
     );
     // A shell sleeping on a pipe: a few hundred KB instead of an agent.
     vec!["/bin/sh".into(), "-c".into(), format!("printf '{text}'; exec sleep 2147483647")]

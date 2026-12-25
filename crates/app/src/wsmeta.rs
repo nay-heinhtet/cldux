@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::i18n::tr;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::wsmeta::{self, Store, WsMeta};
+use cldux_core::wsmeta::{self, Store, WsMeta};
 use gtk::{gio, glib};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -71,7 +71,7 @@ pub fn remember_closed(name: String, cwd: Option<String>) {
 
 impl App {
     pub fn sync_wsmeta(&self) {
-        let v = self.server.call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT})).ok();
+        let v = self.server.call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT})).ok();
         let st: Store = v.as_ref().and_then(|v| v.get("projection")).and_then(|p| serde_json::from_value(p.clone()).ok()).unwrap_or_default();
         STORE.with(|s| *s.borrow_mut() = st);
     }
@@ -80,13 +80,13 @@ impl App {
     pub fn wsmeta_update(self: &Rc<Self>, f: impl Fn(&mut Store)) {
         let live: Vec<String> = self.tree.borrow().workspaces.iter().map(|w| w.key.clone()).collect();
         for attempt in 0..5 {
-            let cur = self.server.call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT})).ok();
+            let cur = self.server.call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT})).ok();
             let rev = cur.as_ref().and_then(|c| c.get("projection_revision")).and_then(Value::as_u64).unwrap_or(0);
             let mut st: Store = cur.as_ref().and_then(|c| c.get("projection")).and_then(|p| serde_json::from_value(p.clone()).ok()).unwrap_or_default();
             f(&mut st);
             st.prune(&live);
-            let mut req = json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
-                "projection": st, "origin": "cmux-linux", "mutation_id": format!("wsmeta-{}-{rev}-{attempt}", std::process::id())});
+            let mut req = json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
+                "projection": st, "origin": "cldux", "mutation_id": format!("wsmeta-{}-{rev}-{attempt}", std::process::id())});
             if rev > 0 {
                 req["expected_projection_revision"] = json!(rev);
             }
@@ -112,9 +112,9 @@ impl App {
     pub fn move_group(self: &Rc<Self>, src: &str, target: &str, after: bool) {
         let (src, target) = (src.to_string(), target.to_string());
         self.wsmeta_update(move |st| {
-            let (lines, _) = cmux_linux_core::wsmeta::display(&st.workspaces.keys().cloned().collect::<Vec<_>>(), st);
+            let (lines, _) = cldux_core::wsmeta::display(&st.workspaces.keys().cloned().collect::<Vec<_>>(), st);
             let shown: Vec<String> = lines.iter().filter_map(|l| match l {
-                cmux_linux_core::wsmeta::Line::Header { name, .. } => Some(name.clone()),
+                cldux_core::wsmeta::Line::Header { name, .. } => Some(name.clone()),
                 _ => None,
             }).collect();
             st.move_group(&shown, &src, &target, after);
@@ -265,7 +265,7 @@ impl App {
                 for w in self.windows.borrow().iter() {
                     w.claims.borrow_mut().retain(|k| !keys.contains(k));
                 }
-                let st = cmux_linux_core::state::WindowState { id: crate::app::new_id(), blank: true, ..Default::default() };
+                let st = cldux_core::state::WindowState { id: crate::app::new_id(), blank: true, ..Default::default() };
                 let nw = self.open_window(&st);
                 nw.claims.borrow_mut().extend(keys.iter().cloned());
                 self.move_layouts(&keys, &nw.saved_layouts);

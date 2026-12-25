@@ -4,8 +4,8 @@
 use crate::app::App;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::shortcuts::{self, Accel};
-use cmux_linux_core::shortcuts_table::MAC_DEFAULTS;
+use cldux_core::shortcuts::{self, Accel};
+use cldux_core::shortcuts_table::MAC_DEFAULTS;
 use gtk::{gdk, gio, glib};
 use serde_json::json;
 use std::rc::Rc;
@@ -270,7 +270,7 @@ impl App {
         self.new_workspace(&win.id);
         if let Some(p) = self.current_pane(win) {
             let term = self.current_surface(win);
-            self.new_browser_tab(win, p, "https://cmux.com");
+            self.new_browser_tab(win, p, "about:blank");
             if let Some(t) = term {
                 self.close_surface_and_terminal(t);
             }

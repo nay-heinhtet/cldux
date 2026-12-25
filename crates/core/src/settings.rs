@@ -1,4 +1,4 @@
-//! App settings from `~/.config/cmux/config.toml` (Mac `Sources/Settings`,
+//! App settings from `~/.config/cldux/config.toml` (Mac `Sources/Settings`,
 //! `CmuxSettingsFileStore*`, docs/configuration.md). Keys use the Mac
 //! `cmux.json` names inside TOML tables, e.g. `[app] confirmQuit = "never"`.
 //! Unknown keys are kept and ignored. Writes go through `toml_edit` so the
@@ -51,18 +51,18 @@ pub const SPECS: &[Spec] = &[
     spec("terminal.agentHibernation.enabled", "Terminal", "Hibernate idle agents", "Stop idle, off-screen Claude sessions over the limit", Kind::Bool(false)),
     spec("terminal.agentHibernation.idleSeconds", "Terminal", "Idle seconds before hibernating", "", Kind::Int(5, 5, 604_800)),
     spec("terminal.agentHibernation.maxLiveTerminals", "Terminal", "Live agents to keep", "", Kind::Int(12, 1, 256)),
-    spec("notifications.desktop", "Notifications", "Desktop notifications", "When cmux is not focused", Kind::Bool(true)),
+    spec("notifications.desktop", "Notifications", "Desktop notifications", "When Cldux is not focused", Kind::Bool(true)),
     spec("notifications.sound", "Notifications", "Play a sound", "", Kind::Bool(false)),
     spec("notifications.customSoundFilePath", "Notifications", "Custom sound file", "A .wav/.ogg/.oga file; empty uses the desktop sound", Kind::Text("")),
-    spec("notifications.showInMenuBar", "Notifications", "Show tray icon", "Unread count; click shows cmux (restart to apply)", Kind::Bool(true)),
-    spec("notifications.suppressWhenAppFocused", "Notifications", "Quiet while cmux is focused", "", Kind::Bool(true)),
+    spec("notifications.showInMenuBar", "Notifications", "Show tray icon", "Unread count; click shows Cldux (restart to apply)", Kind::Bool(true)),
+    spec("notifications.suppressWhenAppFocused", "Notifications", "Quiet while Cldux is focused", "", Kind::Bool(true)),
     spec("browser.defaultSearchEngine", "Browser", "Search engine", "Used for address bar text that is not a URL", Kind::Choice("google", &["google", "duckduckgo", "bing", "kagi", "custom"])),
     spec("browser.customSearchEngineURLTemplate", "Browser", "Custom search URL", "%s is replaced by the query", Kind::Text("")),
     spec("chief.enabled", "Chief", "Show Chief", "", Kind::Bool(true)),
     spec("chief.harness", "Chief", "Harness", "", Kind::Choice("claude", &["claude", "codex"])),
     spec("chief.model", "Chief", "Model", "Empty uses the harness default", Kind::Text("")),
     spec("chief.effort", "Chief", "Effort", "Empty uses the harness default", Kind::Text("")),
-    spec("app.sendAnonymousTelemetry", "General", "Send anonymous telemetry", "cmux on Linux collects nothing; the setting is kept for config compatibility", Kind::Bool(false)),
+    spec("app.sendAnonymousTelemetry", "General", "Send anonymous telemetry", "Cldux on Linux collects nothing; the setting is kept for config compatibility", Kind::Bool(false)),
     spec("updates.automaticallyCheck", "Updates", "Check for updates", "Daily, against GitHub releases", Kind::Bool(true)),
 ];
 
@@ -211,7 +211,7 @@ pub fn window_title(template: &str, workspace: Option<&str>, directory: Option<&
         .replace("{activeWorkspace}", ws)
         .replace("{activeDirectory}", directory.unwrap_or(""))
         .replace("{defaultTitle}", default)
-        .replace("{appName}", "cmux")
+        .replace("{appName}", "Cldux")
 }
 
 /// The address bar's search URL for text that is not a URL.
@@ -286,12 +286,12 @@ mod tests {
 
     #[test]
     fn titles_and_search() {
-        assert_eq!(window_title("", Some("w"), None, "abcdef123456", "w — cmux"), "w — cmux");
+        assert_eq!(window_title("", Some("w"), None, "abcdef123456", "w — Cldux"), "w — Cldux");
         assert_eq!(window_title("[cmux:{windowToken}] {activeWorkspace}", Some("docs"), None, "abcdef123456", "d"), "[cmux:abcdef12] docs");
         assert_eq!(search_url("duckduckgo", "", "rust gtk"), "https://duckduckgo.com/?q=rust+gtk");
         assert_eq!(search_url("custom", "https://s.example/?q=%s", "a&b"), "https://s.example/?q=a%26b");
         assert!(looks_like_search("how to quit vim"));
-        assert!(looks_like_search("cmux"));
+        assert!(looks_like_search("Cldux"));
         assert!(!looks_like_search("example.com"));
         assert!(!looks_like_search("localhost:3000"));
     }

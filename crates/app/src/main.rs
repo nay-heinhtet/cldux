@@ -1,5 +1,6 @@
 mod app;
 mod canvas;
+mod carry;
 mod cef_host;
 mod find;
 mod guard;
@@ -41,13 +42,13 @@ use gtk::{gio, glib};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-const APP_ID: &str = "com.cmuxterm.CmuxLinux";
+const APP_ID: &str = "io.github.nay_heinhtet.Cldux";
 
 /// This program's path. After an upgrade or rebuild replaces the binary,
 /// Linux reports the old one as "<path> (deleted)"; the new file at the same
 /// path is what helpers (attach guards, CEF subprocesses) should run.
 pub fn self_exe() -> String {
-    let p = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "cmux-linux".into());
+    let p = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| "cldux-app".into());
     match p.strip_suffix(" (deleted)") {
         Some(live) if std::path::Path::new(live).exists() => live.to_string(),
         _ => p,
@@ -55,7 +56,7 @@ pub fn self_exe() -> String {
 }
 
 fn session_from_args() -> (String, Vec<String>) {
-    let mut session = std::env::var("CMUX_LINUX_SESSION").unwrap_or_else(|_| "main".into());
+    let mut session = std::env::var("CLDUX_SESSION").unwrap_or_else(|_| "main".into());
     let mut rest = vec![std::env::args().next().unwrap_or_default()];
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -76,7 +77,7 @@ fn main() -> glib::ExitCode {
     // Chromium subprocesses re-run this binary with --type=…
     cef_host::run_subprocess_if_needed();
     let raw: Vec<String> = std::env::args().collect();
-    // Debug helper: cmux-linux --cdp <ws-url> '<json command>' prints the reply.
+    // Debug helper: cldux --cdp <ws-url> '<json command>' prints the reply.
     if raw.get(1).map(String::as_str) == Some("--cdp") && raw.len() >= 4 {
         let (mut ws, _) = tungstenite::connect(raw[2].as_str()).expect("connect");
         let mut cmd: serde_json::Value = serde_json::from_str(&raw[3]).expect("json");
@@ -104,6 +105,10 @@ fn main() -> glib::ExitCode {
     {
         let state = state.clone();
         gtk_app.connect_startup(move |a| {
+            // Before anything reads or writes the app's data.
+            if let Err(e) = carry::run(&session) {
+                return carry::stop(a, &e);
+            }
             load_css();
             let app = app::App::new(a, &session);
             install_app_actions(a, &app);
@@ -196,20 +201,20 @@ fn install_app_actions(a: &adw::Application, app: &Rc<app::App>) {
 /// Writes the app's own symbolic icons where GTK's icon theme can find them,
 /// so they look the same under Breeze, Adwaita or any other theme.
 fn install_icons() {
-    let base = cmux_linux_core::state::home().join(".local/share/cmux-linux/icons");
+    let base = cldux_core::state::home().join(".local/share/cldux/icons");
     let dir = base.join("hicolor/scalable/actions");
     let _ = std::fs::create_dir_all(&dir);
     for (name, svg) in [
-        ("cmux-split-right-symbolic.svg", include_str!("../icons/cmux-split-right-symbolic.svg")),
-        ("cmux-split-down-symbolic.svg", include_str!("../icons/cmux-split-down-symbolic.svg")),
-        ("cmux-bell-symbolic.svg", include_str!("../icons/cmux-bell-symbolic.svg")),
+        ("cldux-split-right-symbolic.svg", include_str!("../icons/cldux-split-right-symbolic.svg")),
+        ("cldux-split-down-symbolic.svg", include_str!("../icons/cldux-split-down-symbolic.svg")),
+        ("cldux-bell-symbolic.svg", include_str!("../icons/cldux-bell-symbolic.svg")),
     ] {
         let _ = std::fs::write(dir.join(name), svg);
     }
     // The app icon, for runs that are not installed from the package.
     let apps = base.join("hicolor/256x256/apps");
     let _ = std::fs::create_dir_all(&apps);
-    let _ = std::fs::write(apps.join("com.cmuxterm.CmuxLinux.png"), include_bytes!("../../../packaging/icons/256x256/com.cmuxterm.CmuxLinux.png"));
+    let _ = std::fs::write(apps.join("io.github.nay_heinhtet.Cldux.png"), include_bytes!("../../../packaging/icons/256x256/io.github.nay_heinhtet.Cldux.png"));
     // Settings page icons: Adwaita has them, some desktop themes do not.
     for name in ["preferences-system-notifications", "web-browser", "user-info", "software-update-available", "preferences-system", "avatar-default", "view-pin"] {
         let src = std::path::Path::new("/usr/share/icons/Adwaita/symbolic").join(format!("*/{name}-symbolic.svg"));

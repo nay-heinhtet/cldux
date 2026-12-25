@@ -1,5 +1,5 @@
 //! `cmux` for Linux: the Mac app's CLI surface, against the cmux-tui server
-//! that cmux-linux is a client of.
+//! that cldux is a client of.
 //!
 //! Mac commands (`new-workspace`, `new-split`, `send`, `send-key`,
 //! `read-screen`, `notify`, `list-panes`, `browser …`, …) are translated into
@@ -8,7 +8,7 @@
 //! what the GUI shows (select a workspace, focus a pane, flash) are also sent
 //! to the running app over D-Bus. Anything else is passed to `cmux-tui`
 //! unchanged, so its resource commands (`workspace create`, `pane split`, …)
-//! work as `cmux workspace create`, etc.
+//! work as `cldux workspace create`, etc.
 
 mod canvas;
 mod chief;
@@ -21,7 +21,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
-const FRONTEND: &str = "cmux-linux";
+const FRONTEND: &str = "cldux";
 
 struct Ctx {
     session: String,
@@ -32,9 +32,30 @@ struct Ctx {
 
 type R<T> = Result<T, String>;
 
+/// No arguments, or only launch options, open the app; all else is a command.
+fn opens_app(args: &[String]) -> bool {
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let launch = (a == "--session" && it.next().is_some()) || a.starts_with("--session=");
+        if !launch {
+            return false;
+        }
+    }
+    true
+}
+
 fn main() -> ExitCode {
+    let given: Vec<String> = std::env::args().skip(1).collect();
+    if opens_app(&given) {
+        use std::os::unix::process::CommandExt;
+        let Ok(exe) = std::env::current_exe() else { return ExitCode::FAILURE };
+        let app = exe.with_file_name("cldux-app");
+        let e = Command::new(&app).args(given).exec();
+        eprintln!("Error: cannot open the app ({}): {e}", app.display());
+        return ExitCode::FAILURE;
+    }
     let mut args: VecDeque<String> = std::env::args().skip(1).collect();
-    let mut session = std::env::var("CMUX_LINUX_SESSION").unwrap_or_else(|_| "main".into());
+    let mut session = std::env::var("CLDUX_SESSION").unwrap_or_else(|_| "main".into());
     let mut socket: Option<PathBuf> = std::env::var_os("CMUX_SOCKET_PATH")
         .or_else(|| std::env::var_os("CMUX_TUI_SOCKET"))
         .map(PathBuf::from);
@@ -119,7 +140,7 @@ impl Ctx {
         let mut tree = self.call("list-workspaces", Value::Null)?;
         // The app's Dock shells live in a workspace of their own, hidden here too.
         if let Some(list) = tree["workspaces"].as_array_mut() {
-            list.retain(|w| w["name"] != cmux_linux_core::model::DOCK_WORKSPACE);
+            list.retain(|w| w["name"] != cldux_core::model::DOCK_WORKSPACE);
         }
         Ok(tree)
     }
@@ -127,9 +148,9 @@ impl Ctx {
     /// Asks the running GUI to do something (GApplication action over D-Bus).
     fn app(&self, action: &str, arg: &str) -> bool {
         let id = if self.session == "main" {
-            "com.cmuxterm.CmuxLinux".to_string()
+            "io.github.nay_heinhtet.Cldux".to_string()
         } else {
-            format!("com.cmuxterm.CmuxLinux.s_{}", self.session.replace('-', "_"))
+            format!("io.github.nay_heinhtet.Cldux.s_{}", self.session.replace('-', "_"))
         };
         let path = format!("/{}", id.replace('.', "/"));
         let param = format!("[<'{}'>]", arg.replace('\'', "\\'"));
@@ -350,7 +371,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
         print_help();
         return Ok(());
     }
-    // `cmux <path>`: open a folder (or a file's folder) as a workspace.
+    // `cldux <path>`: open a folder (or a file's folder) as a workspace.
     let first = args[0].clone();
     if args.len() == 1 && (first.contains('/') || first == ".") && std::path::Path::new(&first).exists() {
         let p = std::fs::canonicalize(&first).map_err(|e| e.to_string())?;
@@ -361,7 +382,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
     let cmd = args.remove(0);
     let a = &mut args;
     match cmd.as_str() {
-        "version" | "--version" | "-v" => println!("cmux-linux {}", env!("CARGO_PKG_VERSION")),
+        "version" | "--version" | "-v" => println!("cldux {}", env!("CARGO_PKG_VERSION")),
         "ping" => {
             ctx.call("ping", Value::Null)?;
             println!("PONG");
@@ -432,7 +453,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
             let h = opt(a, "--workspace");
             let name = a.join(" ");
             if name.is_empty() {
-                return Err("usage: cmux rename-workspace [--workspace <handle>] <name>".into());
+                return Err("usage: cldux rename-workspace [--workspace <handle>] <name>".into());
             }
             let tree = ctx.tree()?;
             let w = ctx.resolve_ws(&tree, h.as_deref())?;
@@ -603,7 +624,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
             flag(a, "--force");
             let t = ctx.resolve_target(a)?;
             if a.is_empty() {
-                return Err("usage: cmux send-key [--surface <handle>] <key>".into());
+                return Err("usage: cldux send-key [--surface <handle>] <key>".into());
             }
             let keys: Vec<String> = a.iter().map(|k| normalize_key(k)).collect();
             let tid = t.tab["terminal_resource_id"].as_str().ok_or("not a terminal")?.to_string();
@@ -678,7 +699,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
         }
         "jump-to-unread" => {
             if !ctx.app("win", "jump-to-unread") {
-                return Err("cmux-linux is not running".into());
+                return Err("cldux is not running".into());
             }
             println!("OK");
         }
@@ -702,10 +723,10 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
             a.retain(|x| !["-L", "-R", "-U", "-D"].contains(&x.as_str()));
             let t = ctx.resolve_target(a)?;
             let tree = ctx.tree()?;
-            let layout: cmux_linux_core::model::Tree = serde_json::from_value(tree).map_err(|e| e.to_string())?;
+            let layout: cldux_core::model::Tree = serde_json::from_value(tree).map_err(|e| e.to_string())?;
             let pid = t.pane["id"].as_u64().unwrap_or(0);
             let (_, sc, _) = layout.locate_pane(pid).ok_or("pane not found")?;
-            use cmux_linux_core::model::ResizeDir as RD;
+            use cldux_core::model::ResizeDir as RD;
             let dir = match d { "-L" => RD::Left, "-U" => RD::Up, "-D" => RD::Down, _ => RD::Right };
             let (split, ratio) = sc.layout.as_ref().and_then(|l| l.resize_target(pid, dir, amount / 100.0)).ok_or("no divider on that axis")?;
             ctx.call("set-split-ratio", json!({"split": split, "ratio": ratio}))?;
@@ -716,14 +737,14 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
         "claude-teams" => tmux::claude_teams(ctx, std::mem::take(a))?,
         "canvas" => canvas::run(ctx, a)?,
         "math" => {
-            // cmux math open [file.md]: typeset math pane beside the current pane.
+            // cldux math open [file.md]: typeset math pane beside the current pane.
             let sub = if a.is_empty() { "open".to_string() } else { a.remove(0) };
             if sub != "open" {
-                return Err(format!("unknown math command '{sub}' (use: cmux math open [file.md])").into());
+                return Err(format!("unknown math command '{sub}' (use: cldux math open [file.md])").into());
             }
             let file = a.first().map(|f| std::fs::canonicalize(f).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| f.clone())).unwrap_or_default();
             if !ctx.app("math-pane", &file) {
-                return Err("the cmux-linux app is not running".into());
+                return Err("the cldux app is not running".into());
             }
             println!("OK");
         }
@@ -737,16 +758,15 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
             }
         }
         "settings" => settings_cmd(ctx, std::mem::take(a))?,
-        "auth" => auth_cmd(std::mem::take(a))?,
         "app" => {
-            // `cmux app toggle-windows` (bind it to a desktop shortcut for
+            // `cldux app toggle-windows` (bind it to a desktop shortcut for
             // the Mac Show/Hide All Windows hotkey), `about`, `install-cli`.
             let sub = a.first().cloned().unwrap_or_default();
             if !matches!(sub.as_str(), "toggle-windows" | "about" | "install-cli") {
-                return Err("usage: cmux app toggle-windows|about|install-cli".into());
+                return Err("usage: cldux app toggle-windows|about|install-cli".into());
             }
             if !ctx.app(&sub, "") {
-                return Err("the cmux app is not running for this session".into());
+                return Err("the cldux app is not running for this session".into());
             }
         }
         "agent-hibernation" => {
@@ -756,7 +776,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
                 "wake" => hibernate::wake(ctx, a)?,
                 "list" => hibernate::list(ctx)?,
                 "on" | "off" | "status" => {
-                    use cmux_linux_core::settings as st;
+                    use cldux_core::settings as st;
                     let path = settings_path();
                     if sub != "status" {
                         st::write_key(&path, "terminal.agentHibernation.enabled", &st::SetValue::Bool(sub == "on"))?;
@@ -782,7 +802,7 @@ fn run(ctx: &mut Ctx, mut args: Vec<String>) -> R<()> {
     Ok(())
 }
 
-/// `cmux ssh [--ssh-arg A]... [--name N] [--command CMD] user@host`:
+/// `cldux ssh [--ssh-arg A]... [--name N] [--command CMD] user@host`:
 /// a workspace whose terminal is an SSH session. The app routes the
 /// workspace's browser panes through an SSH SOCKS tunnel to the same host.
 fn ssh(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
@@ -792,7 +812,7 @@ fn ssh(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
     }
     let name = opt(a, "--name");
     let command = opt(a, "--command");
-    let target = a.iter().find(|x| !x.starts_with("--")).cloned().ok_or("usage: cmux ssh [--ssh-arg ARG]... [--command CMD] user@host")?;
+    let target = a.iter().find(|x| !x.starts_with("--")).cloned().ok_or("usage: cldux ssh [--ssh-arg ARG]... [--command CMD] user@host")?;
     let v = ctx.call("create-workspace", json!({"name": name.clone().unwrap_or_else(|| target.clone())}))?;
     let key = v["key"].as_str().unwrap_or_default().to_string();
     let mut argv = vec!["ssh".to_string()];
@@ -811,7 +831,7 @@ fn ssh(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
         let mut map = cur["projection"].as_object().cloned().unwrap_or_default();
         map.insert(key.clone(), json!({"target": target, "ssh_args": ssh_args}));
         let mut req = json!({"frontend": FRONTEND, "scope": "shared", "subject_key": "ssh-workspaces", "schema_version": 1,
-            "projection": map, "origin": "cmux-cli", "mutation_id": format!("ssh-{}-{}", std::process::id(), key)});
+            "projection": map, "origin": "cldux-cli", "mutation_id": format!("ssh-{}-{}", std::process::id(), key)});
         if rev > 0 {
             req["expected_projection_revision"] = json!(rev);
         }
@@ -872,7 +892,7 @@ fn browser(ctx: &mut Ctx, cmd: &str, a: &mut Vec<String>) -> R<()> {
             domains.push(d);
         }
         if !ctx.app("import-cookies", &format!("{from}|{}", domains.join(","))) {
-            return Err("the cmux-linux app is not running for this session".into());
+            return Err("the cldux app is not running for this session".into());
         }
         println!("OK import requested (the app shows the result)");
         return Ok(());
@@ -888,7 +908,7 @@ fn browser(ctx: &mut Ctx, cmd: &str, a: &mut Vec<String>) -> R<()> {
                 return Ok(Target { ws: t.ws.clone(), pane: p, tab: tb });
             }
         }
-        Err("no browser tab in this workspace (use `cmux browser open <url>`)".into())
+        Err("no browser tab in this workspace (use `cldux browser open <url>`)".into())
     };
     match verb.as_str() {
         "open" | "new" => {
@@ -899,7 +919,7 @@ fn browser(ctx: &mut Ctx, cmd: &str, a: &mut Vec<String>) -> R<()> {
             run(ctx, std::iter::once("new-pane".to_string()).chain(b).collect())
         }
         "navigate" | "goto" => {
-            let url = a.iter().find(|x| !x.starts_with("--")).cloned().ok_or("usage: cmux browser navigate <url>")?;
+            let url = a.iter().find(|x| !x.starts_with("--")).cloned().ok_or("usage: cldux browser navigate <url>")?;
             a.retain(|x| *x != url);
             let t = find_browser(ctx, a)?;
             ctx.call("browser-navigate", json!({"surface": t.tab["surface"], "url": normalize_url(&url)}))?;
@@ -925,7 +945,7 @@ fn browser(ctx: &mut Ctx, cmd: &str, a: &mut Vec<String>) -> R<()> {
             Ok(())
         }
         // Everything else (snapshot, click, fill, eval, …) is agent-browser,
-        // which drives this workspace's browser through the cmux provider.
+        // which drives this workspace's browser through the cldux provider.
         _ => {
             let st = Command::new("agent-browser").arg(&verb).args(a.iter()).status().map_err(|e| format!("agent-browser: {e}"))?;
             if st.success() { Ok(()) } else { Err(format!("agent-browser {verb} failed")) }
@@ -957,16 +977,16 @@ fn normalize_key(k: &str) -> String {
     }
 }
 
-/// The app's settings file (`CMUX_LINUX_CONFIG` overrides it).
+/// The app's settings file (`CLDUX_CONFIG` overrides it).
 fn settings_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("CMUX_LINUX_CONFIG") {
+    if let Some(p) = std::env::var_os("CLDUX_CONFIG") {
         return p.into();
     }
-    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| cmux_linux_core::state::home().join(".config")).join("cmux/config.toml")
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| cldux_core::state::home().join(".config")).join("cldux/config.toml")
 }
 
 fn tui_bin() -> String {
-    std::env::var("CMUX_LINUX_SERVER_BIN").unwrap_or_else(|_| "cmux-tui".into())
+    cldux_core::state::server_bin()
 }
 
 fn passthrough(ctx: &Ctx, args: Vec<String>) -> R<()> {
@@ -986,10 +1006,11 @@ fn passthrough(ctx: &Ctx, args: Vec<String>) -> R<()> {
 
 fn print_help() {
     println!(
-        "cmux (Linux) — control cmux-linux and its cmux-tui session
+        "cldux (Linux) — control cldux and its cmux-tui session
 
-Usage: cmux [--session <name>] [--socket <path>] [--json] <command> [options]
-       cmux <path>                      open a folder as a new workspace
+Usage: cldux [--session <name>] [--socket <path>] [--json] <command> [options]
+       cldux [--session <name>]          open the app
+       cldux <path>                      open a folder as a new workspace
 
 Workspaces:   list-workspaces, current-workspace, new-workspace [--name --cwd --command],
               select-workspace <h>, rename-workspace <name>, close-workspace <h>
@@ -1002,14 +1023,14 @@ Browser:      browser open|navigate|back|forward|reload|get-url|status, browser 
 Other:        tree, identify, ping, capabilities, new-window, trigger-flash, version
 
 Handles: workspace:N, pane:N, surface:N, UUIDs, resource ids or 0-based indexes.
-Any other command is passed to cmux-tui (e.g. `cmux workspace create`, `cmux pane list`)."
+Any other command is passed to cmux-tui (e.g. `cldux workspace create`, `cldux pane list`)."
     );
 }
 
-/// `cmux settings list|get KEY|set KEY VALUE|path`: the Settings window's
+/// `cldux settings list|get KEY|set KEY VALUE|path`: the Settings window's
 /// keys in config.toml (the app reloads on change).
 fn settings_cmd(ctx: &Ctx, mut a: Vec<String>) -> R<()> {
-    use cmux_linux_core::settings::{self as st, Kind, SetValue};
+    use cldux_core::settings::{self as st, Kind, SetValue};
     let path = settings_path();
     let s = st::Settings::load(&path);
     let show = |sp: &st::Spec| match sp.kind {
@@ -1031,13 +1052,13 @@ fn settings_cmd(ctx: &Ctx, mut a: Vec<String>) -> R<()> {
             }
         }
         "get" => {
-            let k = a.first().ok_or("usage: cmux settings get KEY")?;
-            let sp = st::spec_for(k).ok_or(format!("unknown setting {k} (cmux settings list)"))?;
+            let k = a.first().ok_or("usage: cldux settings get KEY")?;
+            let sp = st::spec_for(k).ok_or(format!("unknown setting {k} (cldux settings list)"))?;
             println!("{}", show(sp));
         }
         "set" | "unset" => {
-            let k = a.first().ok_or("usage: cmux settings set KEY VALUE")?;
-            let sp = st::spec_for(k).ok_or(format!("unknown setting {k} (cmux settings list)"))?;
+            let k = a.first().ok_or("usage: cldux settings set KEY VALUE")?;
+            let sp = st::spec_for(k).ok_or(format!("unknown setting {k} (cldux settings list)"))?;
             let raw = if sub == "unset" { String::new() } else { a.get(1).cloned().ok_or("missing value")? };
             let v = match sp.kind {
                 _ if sub == "unset" => SetValue::Str(String::new()),
@@ -1054,41 +1075,18 @@ fn settings_cmd(ctx: &Ctx, mut a: Vec<String>) -> R<()> {
     Ok(())
 }
 
-/// `cmux auth status|sign-in|sign-out|callback URL` (Mac `cmux auth`, the
-/// `cmux://auth-callback` handler). sign-in prints and opens the cmux.com
-/// link; the browser returns to `cmux auth callback` via the desktop file.
-fn auth_cmd(mut a: Vec<String>) -> R<()> {
-    use cmux_linux_core::account;
-    let sub = if a.is_empty() { "status".to_string() } else { a.remove(0) };
-    match sub.as_str() {
-        "status" => match account::load() {
-            Some(t) => println!("Signed in{}", account::identity(&t.access).map(|(w, _)| format!(" as {w}")).unwrap_or_default()),
-            None => println!("Not signed in"),
-        },
-        "sign-in" | "login" => {
-            let state = uuid::Uuid::new_v4().to_string();
-            let p = account::pending_state_path();
-            std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
-            std::fs::write(&p, &state).map_err(|e| e.to_string())?;
-            let url = account::sign_in_url(&state);
-            println!("{url}");
-            if !a.iter().any(|x| x == "--no-open") {
-                let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
-            }
+#[cfg(test)]
+mod tests {
+    use super::opens_app;
+
+    #[test]
+    fn only_launch_options_open_the_app() {
+        let opens = |a: &str| opens_app(&a.split_whitespace().map(str::to_string).collect::<Vec<_>>());
+        for a in ["", "--session t", "--session=t"] {
+            assert!(opens(a), "{a}");
         }
-        "callback" => {
-            let url = a.first().ok_or("usage: cmux auth callback cmux://auth-callback?...")?;
-            let state = std::fs::read_to_string(account::pending_state_path()).ok();
-            let t = account::parse_callback(url, state.as_deref().map(str::trim))?;
-            let place = account::store(&t)?;
-            let _ = std::fs::remove_file(account::pending_state_path());
-            println!("Signed in (tokens saved to the {place})");
+        for a in ["tree", "--help", "--json", "--session t tree", "--session", "."] {
+            assert!(!opens(a), "{a}");
         }
-        "sign-out" | "logout" => {
-            account::sign_out();
-            println!("Signed out");
-        }
-        o => return Err(format!("unknown auth command {o} (status, sign-in, sign-out, callback)")),
     }
-    Ok(())
 }

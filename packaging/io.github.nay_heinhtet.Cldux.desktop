@@ -1,17 +1,17 @@
 [Desktop Entry]
 Type=Application
-Name=cmux
+Name=Cldux
 GenericName=Terminal for coding agents
 Comment=Terminals, browser and agents in vertical-tab workspaces
-Exec=cmux-linux
-Icon=com.cmuxterm.CmuxLinux
+Exec=cldux
+Icon=io.github.nay_heinhtet.Cldux
 Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=terminal;agent;claude;codex;tmux;
 StartupNotify=true
-StartupWMClass=com.cmuxterm.CmuxLinux
+StartupWMClass=io.github.nay_heinhtet.Cldux
 Actions=new-window;
 
 [Desktop Action new-window]
 Name=New Window
-Exec=gapplication action com.cmuxterm.CmuxLinux new-window
+Exec=gapplication action io.github.nay_heinhtet.Cldux new-window

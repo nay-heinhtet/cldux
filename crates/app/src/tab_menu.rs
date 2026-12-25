@@ -5,7 +5,7 @@
 use crate::app::App;
 use crate::i18n::tr;
 use crate::window::Win;
-use cmux_linux_core::panedrop::{self, Plan, Zone};
+use cldux_core::panedrop::{self, Plan, Zone};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use serde_json::{Value, json};
@@ -58,7 +58,7 @@ impl App {
     pub fn drop_tab(self: &Rc<Self>, win: &Rc<Win>, src: u64, surface: u64, target: u64, zone: Zone) {
         let src_tabs: Vec<u64> = self.tree.borrow().locate_pane(src).map(|(_, _, p)| p.tabs.iter().map(|t| t.surface).collect()).unwrap_or_default();
         let plan = panedrop::plan(src, src_tabs.len(), surface, target, zone);
-        eprintln!("cmux-linux: drop {plan:?}");
+        eprintln!("cldux: drop {plan:?}");
         // The same steps as `cmux-tui pane move` (split, move-tab, close the
         // placeholder), on the app's own server connection and pane ids.
         let (moving, target, split): (Vec<u64>, u64, Option<&str>) = match plan {

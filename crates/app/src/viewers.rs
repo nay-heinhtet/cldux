@@ -6,7 +6,7 @@ use crate::app::App;
 use crate::i18n::tr;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::docview;
+use cldux_core::docview;
 use gtk::{gdk, glib};
 use std::cell::Cell;
 use std::path::Path;
@@ -82,7 +82,7 @@ impl App {
                     b.set_modified(false);
                     dd.set_title(&p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
                 }
-                Err(e) => eprintln!("cmux-linux: save {}: {e}", p.display()),
+                Err(e) => eprintln!("cldux: save {}: {e}", p.display()),
             }
         });
         let s1 = do_save.clone();

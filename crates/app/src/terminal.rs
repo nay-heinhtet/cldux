@@ -40,7 +40,7 @@ impl TermView {
         let root = gtk::ScrolledWindow::new();
         root.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Never);
         root.set_child(Some(&vte));
-        root.add_css_class("cmux-terminal");
+        root.add_css_class("cldux-terminal");
         let tv = Rc::new(Self {
             terminal_resource_id: terminal_resource_id.into(),
             vte,
@@ -124,7 +124,7 @@ impl TermView {
             .chain([
                 "TERM=xterm-256color".to_string(),
                 "COLORTERM=truecolor".to_string(),
-                format!("CMUX_LINUX_HOST_COLORS={}", crate::terminal::host_colors()),
+                format!("CLDUX_HOST_COLORS={}", crate::terminal::host_colors()),
             ])
             .collect();
         let env_refs: Vec<&str> = env.iter().map(String::as_str).collect();
@@ -151,7 +151,7 @@ impl TermView {
                     }
                     Err(e) => {
                         tv.alive.set(false);
-                        tv.vte.feed(format!("\r\ncmux-linux: cannot start attach: {e}\r\n").as_bytes());
+                        tv.vte.feed(format!("\r\ncldux: cannot start attach: {e}\r\n").as_bytes());
                     }
                 }
             },
@@ -338,7 +338,7 @@ fn show_terminal_menu(vte: &vte4::Terminal, surface: u64, link: Option<String>, 
         add(&crate::i18n::tr("Open Link"), "open-link", Box::new(move || crate::app::open_uri(&u)));
         if uri.starts_with("http") {
             let u = uri.clone();
-            add(&crate::i18n::tr("Open Link in cmux Browser"), "open-link-cmux", Box::new(move || {
+            add(&crate::i18n::tr("Open Link in Cldux Browser"), "open-link-cldux", Box::new(move || {
                 HOOKS.with(|h| {
                     if let Some(h) = h.borrow().as_ref() {
                         (h.open_in_browser)(&u);

@@ -1,8 +1,8 @@
-# cmux-linux
+# Cldux
 
-An unofficial Linux port of [cmux](https://github.com/manaflow-ai/cmux): workspaces of terminals, a browser and coding agents, with vertical tabs. It is a GTK 4 and libadwaita app that runs on top of cmux's own `cmux-tui` server.
+An unofficial Linux client for [cmux](https://github.com/manaflow-ai/cmux): workspaces of terminals, a browser and coding agents, with vertical tabs. It is a GTK 4 and libadwaita app that runs on top of cmux's own `cmux-tui` server.
 
-**This is not an official cmux app.** Manaflow, the company behind cmux, does not make, support or endorse it. Please report problems with this app [here](https://github.com/nay-heinhtet/cmux-linux-public/issues), not to Manaflow.
+**This is not an official app.** Cldux is not affiliated with Manaflow, the company behind cmux, or with Anthropic. Neither makes, supports or endorses it. Please report problems with this app [here](https://github.com/nay-heinhtet/cldux/issues), not to them.
 
 It is built for the author's own Arch Linux laptop and shared as it is, with no promise of support.
 
@@ -16,10 +16,17 @@ You need Rust, GTK 4, libadwaita, VTE 4, and a checkout of cmux beside this fold
 
 ```sh
 cargo build --release
-target/release/cmux-linux
+target/release/cldux              # opens the app
+target/release/cldux tree         # any command controls it
 ```
 
-`packaging/arch/PKGBUILD` builds an Arch package from this folder.
+`packaging/arch/PKGBUILD` builds the Arch package `cldux-git` from this folder. It installs one command, `cldux`.
+
+## Coming from cmux-linux
+
+This app was called cmux-linux. Close it, install `cldux-git` (it replaces the `cmux-linux` package) and start Cldux. The first start copies your settings, workspaces, browser logins and history, scrollback, Chief data and trusted commands to the new names. The old files are left as they are, so you can go back. Your project `cmux.json` files keep working.
+
+After the swap, restart agents that were already running, so they report to Cldux again.
 
 The browser pane runs web pages in Chromium's sandbox, which needs unprivileged user namespaces. Arch's standard kernel allows them. Where they are turned off, the browser pane stays off and the rest of the app works.
 

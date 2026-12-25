@@ -22,7 +22,7 @@ pub struct Tree {
 
 /// Name of the server workspace that holds every window's Dock shell. A name,
 /// not a key, because the server never accepts a used key again.
-pub const DOCK_WORKSPACE: &str = "cmux-linux:dock";
+pub const DOCK_WORKSPACE: &str = "cldux:dock";
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]

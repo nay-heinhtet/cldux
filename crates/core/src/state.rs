@@ -1,5 +1,5 @@
 //! Per-window state the app keeps locally:
-//! `~/.local/state/cmux-linux/windows.json`, keyed by projection id.
+//! `~/.local/state/cldux/windows.json`, keyed by projection id.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -45,7 +45,21 @@ pub fn state_dir() -> PathBuf {
     std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join(".local/state"))
-        .join("cmux-linux")
+        .join("cldux")
+}
+
+pub fn config_home() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config"))
+}
+
+/// The server program: `CLDUX_SERVER_BIN`, else the one installed next to
+/// this program, else `cmux-tui` on PATH.
+pub fn server_bin() -> String {
+    if let Ok(p) = std::env::var("CLDUX_SERVER_BIN") {
+        return p;
+    }
+    let next = std::env::current_exe().ok().map(|p| p.with_file_name("cmux-tui")).filter(|p| p.is_file());
+    next.map_or_else(|| "cmux-tui".into(), |p| p.to_string_lossy().into_owned())
 }
 
 pub fn home() -> PathBuf {
@@ -77,7 +91,7 @@ mod tests {
 
     #[test]
     fn round_trips_and_tolerates_missing_fields() {
-        let dir = std::env::temp_dir().join(format!("cmux-linux-state-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cldux-state-{}", std::process::id()));
         let path = dir.join("windows.json");
         let mut f = WindowsFile::default();
         f.sessions.insert("test".into(), vec![WindowState { id: "w1".into(), width: 900, ..Default::default() }]);

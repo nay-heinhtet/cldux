@@ -65,7 +65,7 @@ mod tests {
     fn parses_status_and_detects_on_path() {
         let s = parse_status(r#"{"action":"status","providers":[{"provider":"claude","state":"installed","path":"/x"},{"provider":"codex","state":"absent"}]}"#).unwrap();
         assert_eq!(s.providers[0].state, "installed");
-        let dir = std::env::temp_dir().join(format!("cmux-hooks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("cldux-hooks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("codex"), "").unwrap();
         std::fs::write(dir.join("droid"), "").unwrap();

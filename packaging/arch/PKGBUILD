@@ -1,16 +1,19 @@
-# cmux-linux: native Linux frontend for cmux (GTK 4 + libadwaita, VTE, CEF).
+# Cldux: an unofficial Linux client for cmux (GTK 4 + libadwaita, VTE, CEF).
 # Built from this source tree; run `makepkg -si` in packaging/arch.
-pkgname=cmux-linux
+pkgname=cldux-git
 pkgver=0.65.2
-pkgrel=9
-pkgdesc="cmux for Linux: vertical-tab workspaces of terminals, a browser and coding agents"
+pkgrel=10
+pkgdesc="Unofficial Linux client for cmux: vertical-tab workspaces of terminals, a browser and coding agents"
 arch=('x86_64')
-url="https://github.com/manaflow-ai/cmux"
+url="https://github.com/nay-heinhtet/cldux"
 license=('GPL-3.0-or-later')
 depends=('gtk4' 'libadwaita' 'vte4' 'nss' 'alsa-lib' 'at-spi2-core' 'libxss' 'libsecret' 'git')
 optdepends=('ripgrep: faster Find in Folder' 'github-cli: pull request status in the sidebar'
             'pipewire: custom notification sounds' 'libcanberra: desktop notification sound'
             'openssh: ssh workspaces')
+provides=('cldux')
+# Only one of the two is installed; the old user files stay.
+conflicts=('cldux' 'cmux-linux')
 makedepends=('cargo')
 options=('!strip' '!debug')
 
@@ -30,22 +33,22 @@ check() {
 }
 
 package() {
-  local lib="$pkgdir/usr/lib/cmux-linux" rel="$_tree/target/release"
+  local lib="$pkgdir/usr/lib/cldux" rel="${CLDUX_BUILD_DIR:-$_tree/target/release}"
   install -d "$lib" "$pkgdir/usr/bin"
-  install -m755 "$rel/cmux-linux" "$rel/cmux" "$lib/"
-  install -m755 "$_cmux/cmux-tui/target/release/cmux-tui" "$lib/"
+  install -m755 "$rel/cldux" "$rel/cldux-app" "$lib/"
+  install -m755 "${CLDUX_SERVER_SRC:-$_cmux/cmux-tui/target/release/cmux-tui}" "$lib/"
   # CEF runtime next to the binary (libcef finds its resources there).
   for f in libcef.so libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
            icudtl.dat v8_context_snapshot.bin resources.pak chrome_100_percent.pak chrome_200_percent.pak chrome-sandbox; do
     [ -e "$rel/$f" ] && cp -a "$rel/$f" "$lib/"
   done
   cp -a "$rel/locales" "$lib/"
-  install -m755 "$_tree/packaging/cmux-linux.sh" "$pkgdir/usr/bin/cmux-linux"
-  install -m755 "$_tree/packaging/cmux.sh" "$pkgdir/usr/bin/cmux"
-  install -Dm644 "$_tree/packaging/com.cmuxterm.CmuxLinux.desktop" "$pkgdir/usr/share/applications/com.cmuxterm.CmuxLinux.desktop"
-  install -Dm644 "$_tree/packaging/com.cmuxterm.CmuxLinux.auth.desktop" "$pkgdir/usr/share/applications/com.cmuxterm.CmuxLinux.auth.desktop"
+  # One command: it opens the app, or controls it when given one.
+  ln -s ../lib/cldux/cldux "$pkgdir/usr/bin/cldux"
+  local id=io.github.nay_heinhtet.Cldux
+  install -Dm644 "$_tree/packaging/$id.desktop" "$pkgdir/usr/share/applications/$id.desktop"
   for s in 16 32 64 128 256 512; do
-    install -Dm644 "$_tree/packaging/icons/${s}x${s}/com.cmuxterm.CmuxLinux.png" "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/com.cmuxterm.CmuxLinux.png"
+    install -Dm644 "$_tree/packaging/icons/${s}x${s}/$id.png" "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/$id.png"
   done
   local lic="$pkgdir/usr/share/licenses/$pkgname"
   install -Dm644 "$_tree/LICENSE" "$_tree/NOTICE" -t "$lic/"

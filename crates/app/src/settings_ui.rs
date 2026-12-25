@@ -1,14 +1,13 @@
 //! Settings (Mac `Sources/Settings`, `CmuxSettingsFileStore+Live`): a
 //! Settings window over config.toml, live reload when the file changes,
 //! and the parts that act on settings (quit and close confirmations,
-//! appearance, language, update checks, account sign-in).
+//! appearance, language, update checks).
 
 use crate::app::{App, settings_path};
 use crate::i18n::tr;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::{
-    account,
+use cldux_core::{
     settings::{self as st, Kind, SetValue, Settings},
     update,
 };
@@ -40,7 +39,7 @@ pub fn set_workspace_dir(key: &str, dir: Option<&str>) {
 /// The sidebar shows `~/…`; callers get a real folder or nothing.
 pub fn workspace_dir(key: &str) -> Option<String> {
     let d = DIRS.with(|d| d.borrow().get(key).cloned())?;
-    let home = cmux_linux_core::state::home();
+    let home = cldux_core::state::home();
     let full = match d.strip_prefix('~') {
         Some(rest) => format!("{}{rest}", home.display()),
         None => d,
@@ -103,7 +102,7 @@ impl App {
         crate::cef_host::set_search(&s.str("browser.defaultSearchEngine"), &s.str("browser.customSearchEngineURLTemplate"));
         let hide_close = s.bool("app.hideTabCloseButton");
         fn walk(w: &gtk::Widget, show: bool) {
-            if w.has_css_class("cmux-tab-close") {
+            if w.has_css_class("cldux-tab-close") {
                 w.set_visible(show);
             }
             let mut c = w.first_child();
@@ -143,7 +142,7 @@ impl App {
                     (false, false) => tr("Terminals keep running in the cmux server."),
                 };
                 let this = self.clone();
-                self.ask(&w, &tr("Quit cmux?"), &body, &[("cancel", &tr("Cancel"), false), ("quit", &tr("Quit"), true)], move |r| {
+                self.ask(&w, &tr("Quit Cldux?"), &body, &[("cancel", &tr("Cancel"), false), ("quit", &tr("Quit"), true)], move |r| {
                     if r == "quit" {
                         this.quit();
                     }
@@ -201,7 +200,6 @@ impl App {
             }
             dialog.add(page);
         }
-        dialog.add(&self.account_page());
         let foot = adw::PreferencesGroup::new();
         foot.set_description(Some(&format!("{} {}", tr("Saved to"), settings_path().display())));
         if let Some((_, p, _)) = pages.first() {
@@ -213,7 +211,7 @@ impl App {
     fn updates_group(self: &Rc<Self>, win: &Rc<Win>) -> adw::PreferencesGroup {
         let g = adw::PreferencesGroup::new();
         let row = adw::ActionRow::new();
-        row.set_title(&format!("cmux {} ({})", update::BASE_VERSION, tr("Linux port")));
+        row.set_title(&format!("Cldux, {} cmux {}", tr("based on"), update::BASE_VERSION));
         row.set_subtitle(&format!("{} github.com/{}", tr("Releases from"), update::REPOSITORY));
         let b = gtk::Button::with_label(&tr("Check Now"));
         b.set_valign(gtk::Align::Center);
@@ -224,68 +222,13 @@ impl App {
         g
     }
 
-    fn account_page(self: &Rc<Self>) -> adw::PreferencesPage {
-        let page = adw::PreferencesPage::new();
-        page.set_title(&tr("Account"));
-        page.set_icon_name(Some("avatar-default-symbolic"));
-        let g = adw::PreferencesGroup::new();
-        g.set_description(Some(&tr("Sign in to cmux to use Cloud, Devices, Mobile and Hive. Sign-in happens on cmux.com in your browser.")));
-        let row = adw::ActionRow::new();
-        let tokens = account::load();
-        match tokens.as_ref().and_then(|t| account::identity(&t.access)) {
-            Some((who, _)) => {
-                row.set_title(&who);
-                row.set_subtitle(&tr("Signed in"));
-            }
-            None if tokens.is_some() => row.set_title(&tr("Signed in")),
-            None => row.set_title(&tr("Not signed in")),
-        }
-        let b = gtk::Button::with_label(&tr(if tokens.is_some() { "Sign Out" } else { "Sign In…" }));
-        b.set_valign(gtk::Align::Center);
-        let signed_in = tokens.is_some();
-        let this = self.clone();
-        b.connect_clicked(move |b| {
-            if signed_in {
-                account::sign_out();
-                b.set_sensitive(false);
-                this.toast_all(&tr("Signed out"));
-            } else {
-                this.start_sign_in();
-            }
-        });
-        row.add_suffix(&b);
-        g.add(&row);
-        let cloud = adw::ActionRow::new();
-        cloud.set_title(&tr("Cloud, Devices, Mobile, Hive"));
-        cloud.set_subtitle(&tr("Not available on Linux yet: they need a signed-in cmux account and plan (see PARITY.md)."));
-        g.add(&cloud);
-        page.add(&g);
-        page
-    }
-
-    /// Opens the cmux.com sign-in page; the browser comes back through
-    /// `cmux://auth-callback`, handled by `cmux auth callback`.
-    pub fn start_sign_in(&self) {
-        let state = uuid::Uuid::new_v4().to_string();
-        let p = account::pending_state_path();
-        let _ = std::fs::create_dir_all(p.parent().unwrap());
-        let _ = std::fs::write(&p, &state);
-        crate::app::open_uri(&account::sign_in_url(&state));
-    }
-
-    pub fn toast_all(&self, text: &str) {
-        for w in self.windows.borrow().iter() {
-            w.toasts.add_toast(adw::Toast::new(text));
-        }
-    }
-
     // ---- updates ----
 
     /// Checks GitHub releases. `report` shows the result even when up to date.
     pub fn check_updates(self: &Rc<Self>, report: Option<Rc<Win>>) {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = tx.send(update::fetch_latest(&std::env::var("CMUX_LINUX_UPDATE_REPO").unwrap_or_else(|_| update::REPOSITORY.into())));
+            let _ = tx.send(update::fetch_latest(&std::env::var("CLDUX_UPDATE_REPO").unwrap_or_else(|_| update::REPOSITORY.into())));
         });
         let this = Rc::downgrade(self);
         glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
@@ -293,7 +236,7 @@ impl App {
             let Some(app) = this.upgrade() else { return glib::ControlFlow::Break };
             match res {
                 Ok(r) if update::is_newer(update::BASE_VERSION, &r.tag) => {
-                    eprintln!("cmux-linux: update: {} is available ({})", r.tag, r.url);
+                    eprintln!("cldux: update: {} is available ({})", r.tag, r.url);
                     let w = report.clone().or_else(|| app.windows.borrow().first().cloned());
                     if let Some(w) = w {
                         let t = adw::Toast::new(&format!("cmux {} {}", r.tag.trim_start_matches('v'), tr("is available")));
@@ -305,13 +248,13 @@ impl App {
                     }
                 }
                 Ok(r) => {
-                    eprintln!("cmux-linux: update: up to date (latest {})", r.tag);
+                    eprintln!("cldux: update: up to date (latest {})", r.tag);
                     if let Some(w) = &report {
                         w.toasts.add_toast(adw::Toast::new(&format!("{} ({} {})", tr("cmux is up to date"), tr("latest"), r.tag)));
                     }
                 }
                 Err(e) => {
-                    eprintln!("cmux-linux: update check failed: {e}");
+                    eprintln!("cldux: update check failed: {e}");
                     if let Some(w) = &report {
                         w.toasts.add_toast(adw::Toast::new(&format!("{}: {e}", tr("Update check failed"))));
                     }
@@ -323,7 +266,7 @@ impl App {
 
     /// Daily background check while `updates.automaticallyCheck` is on.
     pub fn start_update_checks(self: &Rc<Self>) {
-        if std::env::var_os("CMUX_LINUX_NO_UPDATE_CHECK").is_some() {
+        if std::env::var_os("CLDUX_NO_UPDATE_CHECK").is_some() {
             return;
         }
         let this = Rc::downgrade(self);
@@ -347,7 +290,7 @@ impl App {
 
 fn save(key: &'static str, v: SetValue) {
     if let Err(e) = st::write_key(&settings_path(), key, &v) {
-        eprintln!("cmux-linux: settings: {key}: {e}");
+        eprintln!("cldux: settings: {key}: {e}");
     }
 }
 

@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::meta::Note;
 use crate::window::Win;
-use cmux_linux_core::notify::{self, CLIENT_ID};
+use cldux_core::notify::{self, CLIENT_ID};
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use serde_json::{Value, json};
@@ -42,7 +42,7 @@ impl App {
                         }
                     }
                 }
-                let read = n.read_by.iter().any(|c| c == CLIENT_ID);
+                let read = notify::read_here(&n.read_by);
                 Item { note: n.clone(), read, target, place }
             })
             .collect()
@@ -60,7 +60,7 @@ impl App {
         for chunk in ids.chunks(256) {
             let params = json!({"machine": "current", "session": "current", "client_id": CLIENT_ID, "notifications": chunk});
             if let Err(e) = self.raw_operation("notification.ack", params, true) {
-                eprintln!("cmux-linux: notification.ack: {e}");
+                eprintln!("cldux: notification.ack: {e}");
             }
         }
         // Reflect it at once; the poller confirms within a second.
@@ -141,17 +141,17 @@ pub fn bell(app: &Rc<App>, win_id: &str) -> (gtk::MenuButton, gtk::Label) {
     let button = gtk::MenuButton::new();
     button.set_tooltip_text(Some(&crate::i18n::tr("Show Notifications")));
     let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&gtk::Image::from_icon_name("cmux-bell-symbolic")));
+    overlay.set_child(Some(&gtk::Image::from_icon_name("cldux-bell-symbolic")));
     let badge = gtk::Label::new(None);
-    badge.add_css_class("cmux-badge");
-    badge.add_css_class("cmux-bell-badge");
+    badge.add_css_class("cldux-badge");
+    badge.add_css_class("cldux-bell-badge");
     badge.set_halign(gtk::Align::End);
     badge.set_valign(gtk::Align::Start);
     badge.set_visible(false);
     overlay.add_overlay(&badge);
     button.set_child(Some(&overlay));
     let pop = gtk::Popover::new();
-    pop.add_css_class("cmux-notifications");
+    pop.add_css_class("cldux-notifications");
     button.set_popover(Some(&pop));
     let appw = Rc::downgrade(app);
     let id = win_id.to_string();
@@ -206,7 +206,7 @@ pub fn fill_panel(app: &Rc<App>, win: &Rc<Win>, pop: &gtk::Popover) {
     }
     if items.is_empty() {
         let empty = adw::StatusPage::new();
-        empty.set_icon_name(Some("cmux-bell-symbolic"));
+        empty.set_icon_name(Some("cldux-bell-symbolic"));
         empty.set_title("No notifications yet");
         empty.set_description(Some("Desktop notifications will appear here for quick review."));
         empty.add_css_class("compact");
@@ -238,7 +238,7 @@ fn row(app: &Rc<App>, win: &Rc<Win>, pop: &gtk::Popover, item: &Item, now: u64) 
     hb.set_margin_start(8);
     hb.set_margin_end(4);
     let dot = gtk::Label::new(Some(if item.read { " " } else { "●" }));
-    dot.add_css_class("cmux-unread-dot");
+    dot.add_css_class("cldux-unread-dot");
     dot.set_valign(gtk::Align::Start);
     hb.append(&dot);
     let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);

@@ -38,11 +38,11 @@ impl App {
         let (bg, fg) = theme_colors(&gets("theme", "cmux"));
         let win = adw::Window::new();
         win.set_application(Some(&self.gtk_app));
-        win.set_title(Some("cmux Sleepy Mode"));
+        win.set_title(Some("Cldux Sleepy Mode"));
         let css = gtk::CssProvider::new();
-        css.load_from_string(&format!(".cmux-sleepy {{ background: {bg}; color: {fg}; }} .cmux-sleepy .face {{ font-size: 64px; }} .cmux-sleepy .clock {{ font-size: 42px; font-weight: 300; }}"));
+        css.load_from_string(&format!(".cldux-sleepy {{ background: {bg}; color: {fg}; }} .cldux-sleepy .face {{ font-size: 64px; }} .cldux-sleepy .clock {{ font-size: 42px; font-weight: 300; }}"));
         gtk::style_context_add_provider_for_display(&gdk::Display::default().unwrap(), &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
-        win.add_css_class("cmux-sleepy");
+        win.add_css_class("cldux-sleepy");
         let b = gtk::Box::new(gtk::Orientation::Vertical, 18);
         b.set_valign(gtk::Align::Center);
         b.set_halign(gtk::Align::Center);
@@ -96,12 +96,12 @@ impl App {
             glib::ControlFlow::Continue
         });
         // Keep the machine and display awake while shown.
-        let cookie = self.gtk_app.inhibit(Some(&win), gtk::ApplicationInhibitFlags::IDLE | gtk::ApplicationInhibitFlags::SUSPEND, Some("cmux Sleepy Mode"));
-        eprintln!("cmux-linux: sleepy mode on (inhibit cookie {cookie})");
+        let cookie = self.gtk_app.inhibit(Some(&win), gtk::ApplicationInhibitFlags::IDLE | gtk::ApplicationInhibitFlags::SUSPEND, Some("Cldux Sleepy Mode"));
+        eprintln!("cldux: sleepy mode on (inhibit cookie {cookie})");
         let app = self.gtk_app.clone();
         win.connect_close_request(move |_| {
             app.uninhibit(cookie);
-            eprintln!("cmux-linux: sleepy mode off");
+            eprintln!("cldux: sleepy mode off");
             glib::Propagation::Proceed
         });
         lock.connect_clicked(|_| {

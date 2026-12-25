@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stand-in for `claude` under `cmux claude-teams`: makes the same tmux calls,
+# Stand-in for `claude` under `cldux claude-teams`: makes the same tmux calls,
 # in the same order, as Claude Code 2.1.330's TmuxBackend does when it spawns
 # two named teammates inside tmux (createTeammatePaneWithLeader,
 # setPaneBorderColor, setPaneTitle, rebalancePanesWithLeader,

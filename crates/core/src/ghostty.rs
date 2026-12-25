@@ -234,9 +234,9 @@ pub fn resolve(entries: &[(String, String)], theme_dirs: &[PathBuf], dark: bool,
 }
 
 /// Ghostty's config path: `$XDG_CONFIG_HOME/ghostty/config`, overridable
-/// with `CMUX_LINUX_GHOSTTY_CONFIG`.
+/// with `CLDUX_GHOSTTY_CONFIG`.
 pub fn config_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("CMUX_LINUX_GHOSTTY_CONFIG") {
+    if let Some(p) = std::env::var_os("CLDUX_GHOSTTY_CONFIG") {
         return p.into();
     }
     std::env::var_os("XDG_CONFIG_HOME")
@@ -250,7 +250,7 @@ mod tests {
     use super::*;
 
     fn tmpdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("cmux-ghostty-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("cldux-ghostty-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d
     }

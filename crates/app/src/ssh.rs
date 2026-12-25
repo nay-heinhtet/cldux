@@ -22,11 +22,11 @@ pub struct Tunnel {
 }
 
 impl App {
-    /// Reads the shared projection written by `cmux ssh`.
+    /// Reads the shared projection written by `cldux ssh`.
     pub fn load_ssh_workspaces(&self) -> HashMap<String, SshWorkspace> {
         let v = self
             .server
-            .call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": "ssh-workspaces"}))
+            .call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": "ssh-workspaces"}))
             .ok();
         let mut out = HashMap::new();
         if let Some(map) = v.as_ref().and_then(|v| v.get("projection")).and_then(Value::as_object) {
@@ -67,7 +67,7 @@ impl App {
                     Ok(t) => {
                         tunnels.insert(k.clone(), t);
                     }
-                    Err(e) => eprintln!("cmux-linux: ssh tunnel to {}: {e}", s.target),
+                    Err(e) => eprintln!("cldux: ssh tunnel to {}: {e}", s.target),
                 }
             }
         }
@@ -114,7 +114,7 @@ impl App {
                 c.args(scp_args(&ssh.ssh_args)).arg("-q").arg(&f).arg(format!("{}:{remote}", ssh.target));
                 match c.status() {
                     Ok(s) if s.success() => remote_paths.push(remote),
-                    other => eprintln!("cmux-linux: scp {}: {other:?}", f.display()),
+                    other => eprintln!("cldux: scp {}: {other:?}", f.display()),
                 }
             }
             let _ = tx.send_blocking(remote_paths);

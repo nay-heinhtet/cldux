@@ -32,9 +32,9 @@ pub struct RowData {
 pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> gtk::ListBoxRow {
     let row = gtk::ListBoxRow::new();
     row.set_widget_name(&data.key);
-    row.add_css_class("cmux-ws-row");
+    row.add_css_class("cldux-ws-row");
     if data.marked {
-        row.add_css_class("cmux-ws-marked");
+        row.add_css_class("cldux-ws-marked");
     }
     let outer = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     if let Some(c) = &data.color {
@@ -52,7 +52,7 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
     name.set_xalign(0.0);
     name.set_hexpand(true);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    name.add_css_class("cmux-ws-name");
+    name.add_css_class("cldux-ws-name");
     if data.pinned {
         let pin = gtk::Image::from_icon_name("view-pin-symbolic");
         pin.set_tooltip_text(Some(&crate::i18n::tr("Pinned")));
@@ -60,21 +60,21 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
     }
     top.append(&name);
     if data.status.1 || matches!(data.status.0.as_str(), "review" | "done") {
-        let st = gtk::Label::new(Some(&crate::i18n::tr(cmux_linux_core::wsmeta::status_label(&data.status.0))));
+        let st = gtk::Label::new(Some(&crate::i18n::tr(cldux_core::wsmeta::status_label(&data.status.0))));
         st.add_css_class("caption");
-        st.add_css_class("cmux-ws-status");
+        st.add_css_class("cldux-ws-status");
         st.add_css_class(&format!("status-{}", data.status.0));
         top.append(&st);
     }
     if let Some(agent) = &data.agent {
         let l = gtk::Label::new(Some(agent));
-        l.add_css_class("cmux-agent-state");
+        l.add_css_class("cldux-agent-state");
         l.add_css_class(&format!("agent-{}", agent.to_lowercase().replace(' ', "-")));
         top.append(&l);
     }
     if data.unread > 0 || data.manual_unread {
         let badge = gtk::Label::new(Some(&if data.unread > 0 { data.unread.to_string() } else { "•".to_string() }));
-        badge.add_css_class("cmux-badge");
+        badge.add_css_class("cldux-badge");
         top.append(&badge);
     }
     if index < 9 {
@@ -89,7 +89,7 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         l.set_xalign(0.0);
         l.set_wrap(true);
         l.add_css_class("caption");
-        l.add_css_class("cmux-ws-description");
+        l.add_css_class("cldux-ws-description");
         vbox.append(&l);
     }
     if data.todos.1 > 0 {
@@ -112,7 +112,7 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         l.set_markup(&format!("<a href=\"{}\">{}</a>", glib::markup_escape_text(url), glib::markup_escape_text(label)));
         l.set_xalign(0.0);
         l.add_css_class("caption");
-        l.add_css_class("cmux-ws-pr");
+        l.add_css_class("cldux-ws-pr");
         l.connect_activate_link(|_, uri| {
             crate::app::open_uri(uri);
             glib::Propagation::Stop
@@ -146,7 +146,7 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         l.set_lines(2);
         l.set_wrap(true);
         l.add_css_class("caption");
-        l.add_css_class("cmux-ws-alert");
+        l.add_css_class("cldux-ws-alert");
         vbox.append(&l);
     }
     row.set_child(Some(&outer));
@@ -155,7 +155,7 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
     let drag = gtk::DragSource::new();
     drag.set_actions(gdk::DragAction::MOVE);
     let key = data.key.clone();
-    drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&format!("cmux-ws:{key}").to_value())));
+    drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&format!("cldux-ws:{key}").to_value())));
     let rw = row.downgrade();
     drag.connect_drag_begin(move |src, _| {
         if let Some(r) = rw.upgrade() {
@@ -169,7 +169,7 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
     let rw = row.downgrade();
     drop.connect_drop(move |_, value, _, y| {
         let Ok(s) = value.get::<String>() else { return false };
-        let Some(src) = s.strip_prefix("cmux-ws:") else { return false };
+        let Some(src) = s.strip_prefix("cldux-ws:") else { return false };
         let (Some(app), Some(row)) = (appw.upgrade(), rw.upgrade()) else { return false };
         // Dropping on the lower half places the workspace after the target.
         let after = y > row.height() as f64 / 2.0;
@@ -268,9 +268,9 @@ pub fn build_group_header(app: &Rc<App>, name: &str, count: usize, collapsed: bo
     let row = gtk::ListBoxRow::new();
     row.set_selectable(false);
     row.set_activatable(true);
-    row.add_css_class("cmux-group-header");
+    row.add_css_class("cldux-group-header");
     row.set_widget_name(&format!("group:{name}"));
-    row.add_css_class(if collapsed { "cmux-group-collapsed" } else { "cmux-group-open" });
+    row.add_css_class(if collapsed { "cldux-group-collapsed" } else { "cldux-group-open" });
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     b.set_margin_start(10);
     b.set_margin_end(10);
@@ -306,13 +306,13 @@ pub fn build_group_header(app: &Rc<App>, name: &str, count: usize, collapsed: bo
     drop.connect_drop(move |_, value, _, y| {
         let Ok(s) = value.get::<String>() else { return false };
         let Some(app) = appw.upgrade() else { return false };
-        if let Some(src_group) = s.strip_prefix("cmux-grp:") {
+        if let Some(src_group) = s.strip_prefix("cldux-grp:") {
             // A folder dropped on another folder's header: lower half = after.
             let after = rw.upgrade().is_some_and(|r| y > r.height() as f64 / 2.0);
             app.move_group(src_group, &group, after);
             return true;
         }
-        let Some(src) = s.strip_prefix("cmux-ws:") else { return false };
+        let Some(src) = s.strip_prefix("cldux-ws:") else { return false };
         let g = group.clone();
         app.wsmeta_edit(&[src.to_string()], move |m| m.group = Some(g.clone()));
         true
@@ -320,14 +320,14 @@ pub fn build_group_header(app: &Rc<App>, name: &str, count: usize, collapsed: bo
     let rw = row.downgrade();
     drop.connect_enter(move |_, _, _| {
         if let Some(r) = rw.upgrade() {
-            r.add_css_class("cmux-group-drop");
+            r.add_css_class("cldux-group-drop");
         }
         gdk::DragAction::MOVE
     });
     let rw = row.downgrade();
     drop.connect_leave(move |_| {
         if let Some(r) = rw.upgrade() {
-            r.remove_css_class("cmux-group-drop");
+            r.remove_css_class("cldux-group-drop");
         }
     });
     row.add_controller(drop);
@@ -336,7 +336,7 @@ pub fn build_group_header(app: &Rc<App>, name: &str, count: usize, collapsed: bo
     let drag = gtk::DragSource::new();
     drag.set_actions(gdk::DragAction::MOVE);
     let g = name.to_string();
-    drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&format!("cmux-grp:{g}").to_value())));
+    drag.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&format!("cldux-grp:{g}").to_value())));
     let rw = row.downgrade();
     drag.connect_drag_begin(move |src, _| {
         if let Some(r) = rw.upgrade() {

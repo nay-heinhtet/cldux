@@ -1,4 +1,4 @@
-//! `cmux-linux --attach-guard -- <argv>`: runs one attach client behind a
+//! `cldux --attach-guard -- <argv>`: runs one attach client behind a
 //! small PTY proxy between VTE and the client.
 //!
 //! It fixes two `cmux-tui attach` behaviours that matter in a GUI:
@@ -7,7 +7,7 @@
 //! - the client probes the host colors with OSC 10/11 and waits only 150 ms;
 //!   when the GUI is busy VTE answers late and the reply leaks into the shell.
 //!   The guard strips that query from the stream and answers it at once with
-//!   the colors in `CMUX_LINUX_HOST_COLORS` ("rrggbb,rrggbb", fg,bg).
+//!   the colors in `CLDUX_HOST_COLORS` ("rrggbb,rrggbb", fg,bg).
 
 use std::ffi::CString;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -104,10 +104,10 @@ fn write_all(fd: i32, mut b: &[u8]) -> bool {
 
 pub fn run(argv: &[String]) -> ! {
     if argv.is_empty() {
-        eprintln!("cmux-linux --attach-guard: missing command");
+        eprintln!("cldux --attach-guard: missing command");
         std::process::exit(2);
     }
-    let colors = std::env::var("CMUX_LINUX_HOST_COLORS").unwrap_or_else(|_| "d8d9da,131415".into());
+    let colors = std::env::var("CLDUX_HOST_COLORS").unwrap_or_else(|_| "d8d9da,131415".into());
     let (fg, bg) = colors.split_once(',').unwrap_or(("d8d9da", "131415"));
     let (fg, bg) = (fg.to_string(), bg.to_string());
     let cargs: Vec<CString> = argv.iter().map(|a| CString::new(a.as_str()).unwrap()).collect();

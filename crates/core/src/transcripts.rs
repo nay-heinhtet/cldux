@@ -23,9 +23,9 @@ pub struct Hit {
     pub role: String,
 }
 
-/// Default roots; `CMUX_LINUX_TRANSCRIPTS` (colon-separated) overrides them.
+/// Default roots; `CLDUX_TRANSCRIPTS` (colon-separated) overrides them.
 pub fn roots() -> Vec<(PathBuf, &'static str)> {
-    if let Ok(v) = std::env::var("CMUX_LINUX_TRANSCRIPTS") {
+    if let Ok(v) = std::env::var("CLDUX_TRANSCRIPTS") {
         return v
             .split(':')
             .filter(|s| !s.is_empty())
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn finds_words_in_claude_and_codex_transcripts() {
-        let d = std::env::temp_dir().join(format!("cmux-tx-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("cldux-tx-{}", std::process::id()));
         let claude = d.join("claude/projects/-home-me-app");
         let codex = d.join("codex/sessions/2026/11/28");
         std::fs::create_dir_all(&claude).unwrap();

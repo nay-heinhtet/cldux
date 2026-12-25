@@ -1,18 +1,18 @@
-//! `cmux claude-teams` and the private `tmux` shim it puts on PATH (Mac
+//! `cldux claude-teams` and the private `tmux` shim it puts on PATH (Mac
 //! `runClaudeTeams` + `runClaudeTeamsTmuxCompat`). Claude Code's teammate
-//! mode drives tmux; each teammate pane it asks for becomes a cmux split in
+//! mode drives tmux; each teammate pane it asks for becomes a cldux split in
 //! the leader's workspace, titled with the teammate's name. Alerts come from
 //! the agent hooks the teammates run, as for any Claude session.
 
 use crate::{Ctx, R};
-use cmux_linux_core::model::{Layout, Tree};
-use cmux_linux_core::tmux::{self, Target};
+use cldux_core::model::{Layout, Tree};
+use cldux_core::tmux::{self, Target};
 use serde_json::json;
 use std::collections::HashMap;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 
-const NUDGE: &str = "You are Claude Code running inside cmux, started with `cmux claude-teams`. Agent teams are enabled and every NAMED teammate opens in its own split pane. When the user asks you to start a team, demo teams, or run several subagents/teammates in parallel, spawn them as named teammates: make one Agent tool call per teammate (that tool is named Task on pre-2.x CLIs), each with a distinct `name` (a short role), all in a single message so they run concurrently in their own split panes. Prefer named teammates over in-process subagents for any team or parallel-agent request. If the user asks for an open-ended demo such as \"make a demo team with 5 subagents\" without naming a topic, do not ask which feature — pick that many sensible roles and spawn them right away.";
+const NUDGE: &str = "You are Claude Code running inside cldux, started with `cldux claude-teams`. Agent teams are enabled and every NAMED teammate opens in its own split pane. When the user asks you to start a team, demo teams, or run several subagents/teammates in parallel, spawn them as named teammates: make one Agent tool call per teammate (that tool is named Task on pre-2.x CLIs), each with a distinct `name` (a short role), all in a single message so they run concurrently in their own split panes. Prefer named teammates over in-process subagents for any team or parallel-agent request. If the user asks for an open-ended demo such as \"make a demo team with 5 subagents\" without naming a topic, do not ask which feature — pick that many sensible roles and spawn them right away.";
 
 fn has_flag(args: &[String], names: &[&str]) -> bool {
     args.iter().any(|a| names.iter().any(|n| a == n || a.starts_with(&format!("{n}="))))
@@ -35,16 +35,16 @@ pub fn launch_args(args: &[String]) -> Vec<String> {
 fn shim_dir() -> PathBuf {
     std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| cmux_linux_core::state::home().join(".local/state"))
-        .join("cmux-linux/claude-teams/bin")
+        .unwrap_or_else(|| cldux_core::state::home().join(".local/state"))
+        .join("cldux/claude-teams/bin")
 }
 
 fn find_in_path(name: &str, path: &str) -> Option<PathBuf> {
     std::env::split_paths(path).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
-/// `cmux claude-teams [claude args…]`: execs Claude with teams enabled and
-/// a `tmux` on PATH that makes splits in this cmux session.
+/// `cldux claude-teams [claude args…]`: execs Claude with teams enabled and
+/// a `tmux` on PATH that makes splits in this cldux session.
 pub fn claude_teams(ctx: &mut Ctx, args: Vec<String>) -> R<()> {
     let non_launch = args.iter().any(|a| matches!(a.as_str(), "-h" | "--help" | "-v" | "--version"));
     let path = std::env::var("PATH").unwrap_or_default();
@@ -62,16 +62,16 @@ pub fn claude_teams(ctx: &mut Ctx, args: Vec<String>) -> R<()> {
     let mut cmd = std::process::Command::new(&claude);
     if !non_launch {
         let tree = Tree::from_value(&ctx.tree()?).map_err(|e| e.to_string())?;
-        let tid = std::env::var("CMUX_TUI_TERMINAL_ID").map_err(|_| "Claude Teams needs a cmux terminal: run `cmux claude-teams` inside a cmux-linux terminal.")?;
+        let tid = std::env::var("CMUX_TUI_TERMINAL_ID").map_err(|_| "Claude Teams needs a cldux terminal: run `cldux claude-teams` inside a cldux terminal.")?;
         let (ws, pane) = tree
             .workspaces
             .iter()
             .flat_map(|w| w.screens.iter().flat_map(move |s| s.panes.iter().map(move |p| (w, p))))
             .find(|(_, p)| p.tabs.iter().any(|t| t.terminal_resource_id.as_deref() == Some(tid.as_str())))
             .map(|(w, p)| (w.id, p.id))
-            .ok_or("this terminal is not in the cmux session")?;
+            .ok_or("this terminal is not in the cldux session")?;
         std::fs::create_dir_all(&shim).map_err(|e| e.to_string())?;
-        let script = "#!/bin/sh\n# cmux claude-teams: tmux commands become cmux splits.\nexec \"${CMUX_CLAUDE_TEAMS_CMUX_BIN:-cmux}\" __tmux-compat \"$@\"\n";
+        let script = "#!/bin/sh\n# cldux claude-teams: tmux commands become cldux splits.\nexec \"${CMUX_CLAUDE_TEAMS_CMUX_BIN:-cldux}\" __tmux-compat \"$@\"\n";
         let tmux_path = shim.join("tmux");
         std::fs::write(&tmux_path, script).map_err(|e| e.to_string())?;
         use std::os::unix::fs::PermissionsExt;
@@ -79,7 +79,7 @@ pub fn claude_teams(ctx: &mut Ctx, args: Vec<String>) -> R<()> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let new_path = std::env::join_paths(std::iter::once(shim.clone()).chain(std::env::split_paths(&path).filter(|d| *d != shim))).map_err(|e| e.to_string())?;
         cmd.env("PATH", new_path)
-            .env("TMUX", format!("/tmp/cmux-claude-teams/{},{ws},{pane}", ctx.session))
+            .env("TMUX", format!("/tmp/cldux-claude-teams/{},{ws},{pane}", ctx.session))
             .env("TMUX_PANE", format!("%{pane}"))
             .env("CMUX_CLAUDE_TEAMS_CMUX_BIN", exe)
             .env("CMUX_TUI_SOCKET", &ctx.socket)
@@ -118,7 +118,7 @@ impl Shim<'_> {
         self.tree.workspaces.iter().flat_map(|w| w.screens.iter().flat_map(|s| s.panes.iter())).find(|p| p.tabs.iter().any(|t| t.terminal_resource_id.as_deref() == Some(tid.as_str()))).map(|p| p.id)
     }
 
-    fn ws_by_id(&self, id: u64) -> Option<&cmux_linux_core::model::Workspace> {
+    fn ws_by_id(&self, id: u64) -> Option<&cldux_core::model::Workspace> {
         self.tree.workspaces.iter().find(|w| w.id == id)
     }
 
@@ -137,7 +137,7 @@ impl Shim<'_> {
                 let sc = ws.main_screen().ok_or("window has no panes")?;
                 sc.active_pane.or(sc.pane_order().first().copied()).ok_or_else(|| "window has no panes".into())
             }
-            Target::Current => self.caller_pane().ok_or_else(|| "no current pane (not inside cmux)".into()),
+            Target::Current => self.caller_pane().ok_or_else(|| "no current pane (not inside cldux)".into()),
         }
     }
 
@@ -349,7 +349,7 @@ impl Shim<'_> {
                 let p = tmux::parse(rest, &["-t"]);
                 // Only explicit targets: never close the caller's workspace by default.
                 if p.value("-t").is_none() {
-                    return Err(format!("{cmd} needs -t in cmux"));
+                    return Err(format!("{cmd} needs -t in cldux"));
                 }
                 let ws = self.ws_of(self.pane(p.value("-t"))?)?;
                 let key = self.ws_by_id(ws).map(|w| w.key.clone()).unwrap_or_default();
@@ -425,15 +425,15 @@ impl Shim<'_> {
                     return Ok(1);
                 }
             }
-            // Styling, borders, hooks and client commands have no cmux meaning.
+            // Styling, borders, hooks and client commands have no cldux meaning.
             "set-option" | "set" | "set-window-option" | "setw" | "source-file" | "source" | "refresh-client" | "attach-session" | "attach" | "detach-client" | "bind-key" | "unbind-key" | "set-hook" | "set-environment" | "setenv" | "start-server" => {}
-            other => return Err(format!("unsupported tmux command in cmux: {other}")),
+            other => return Err(format!("unsupported tmux command in Cldux: {other}")),
         }
         Ok(0)
     }
 }
 
-/// `cmux __tmux-compat <tmux argv>`: what the shim's `tmux` runs.
+/// `cldux __tmux-compat <tmux argv>`: what the shim's `tmux` runs.
 pub fn compat(ctx: &mut Ctx, args: Vec<String>) -> R<i32> {
     let (cmd, rest) = tmux::split_command(&args);
     let Some(cmd) = cmd else { return Err("usage: tmux command [flags]".into()) };

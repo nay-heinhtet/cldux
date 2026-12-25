@@ -6,8 +6,8 @@ use crate::app::App;
 use crate::layout::{self, BuildCtx, WorkspaceView};
 use crate::terminal::TermView;
 use adw::prelude::*;
-use cmux_linux_core::model::Tree;
-use cmux_linux_core::state::WindowState;
+use cldux_core::model::Tree;
+use cldux_core::state::WindowState;
 use gtk::{gdk, gio, glib};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -47,7 +47,7 @@ pub struct Win {
     /// Browser tab id -> this window's stand-in for a page live elsewhere.
     pub placeholders: RefCell<HashMap<String, gtk::Widget>>,
     /// Blank windows own theirs; synced windows share `App::synced_layouts`.
-    pub saved_layouts: std::rc::Rc<RefCell<std::collections::BTreeMap<String, cmux_linux_core::restore::SavedLayout>>>,
+    pub saved_layouts: std::rc::Rc<RefCell<std::collections::BTreeMap<String, cldux_core::restore::SavedLayout>>>,
 }
 
 impl Win {
@@ -57,7 +57,7 @@ impl Win {
         if state.maximized {
             window.maximize();
         }
-        window.set_title(Some("cmux"));
+        window.set_title(Some("Cldux"));
 
         // Sidebar.
         let list = gtk::ListBox::new();
@@ -80,7 +80,7 @@ impl Win {
         // Content.
         let content = gtk::Stack::new();
         content.set_transition_type(gtk::StackTransitionType::None);
-        let title = adw::WindowTitle::new("cmux", "");
+        let title = adw::WindowTitle::new("Cldux", "");
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&title));
         let toggle = gtk::ToggleButton::new();
@@ -112,12 +112,12 @@ impl Win {
         menu.append(Some(&crate::i18n::tr("Keyboard Shortcuts")), Some("win.show-shortcuts"));
         let help = gio::Menu::new();
         help.append(Some(&crate::i18n::tr("Sleepy Mode")), Some("app.sleepy"));
-        help.append(Some(&crate::i18n::tr("Install cmux Command")), Some("app.install-cli"));
+        help.append(Some(&crate::i18n::tr("Install Cldux Command")), Some("app.install-cli"));
         help.append(Some(&crate::i18n::tr("Send Feedback")), Some("app.send-feedback"));
-        help.append(Some(&crate::i18n::tr("About cmux")), Some("app.about"));
+        help.append(Some(&crate::i18n::tr("About Cldux")), Some("app.about"));
         menu.append_section(None, &help);
         menu.append(Some(&crate::i18n::tr("Close Window")), Some("window.close"));
-        menu.append(Some(&crate::i18n::tr("Quit cmux")), Some("app.quit"));
+        menu.append(Some(&crate::i18n::tr("Quit Cldux")), Some("app.quit"));
         let menu_btn = gtk::MenuButton::new();
         menu_btn.set_icon_name("open-menu-symbolic");
         menu_btn.set_menu_model(Some(&menu));
@@ -293,7 +293,7 @@ impl Win {
             add(&format!("focus-{dir}"), Box::new(move |app, win| app.focus_direction(win, dir)));
         }
         {
-            use cmux_linux_core::model::ResizeDir as R;
+            use cldux_core::model::ResizeDir as R;
             for (name, d) in [("left", R::Left), ("right", R::Right), ("up", R::Up), ("down", R::Down)] {
                 add(&format!("resize-{name}"), Box::new(move |app, win| app.resize_pane(win, d)));
             }
@@ -304,11 +304,11 @@ impl Win {
         add("layout-templates", Box::new(|app, win| app.show_layout_templates(win)));
         add("next-tab", Box::new(|app, win| app.cycle_tab(win, 1)));
         add("prev-tab", Box::new(|app, win| app.cycle_tab(win, -1)));
-        add("split-browser-right", Box::new(|app, win| app.split_browser(win, "right", "https://cmux.com")));
-        add("split-browser-down", Box::new(|app, win| app.split_browser(win, "down", "https://cmux.com")));
+        add("split-browser-right", Box::new(|app, win| app.split_browser(win, "right", "about:blank")));
+        add("split-browser-down", Box::new(|app, win| app.split_browser(win, "down", "about:blank")));
         add("open-browser", Box::new(|app, win| {
             if let Some(p) = app.current_pane(win) {
-                app.new_browser_tab(win, p, "https://cmux.com");
+                app.new_browser_tab(win, p, "about:blank");
             }
         }));
         for a in ["back", "forward", "reload", "hard-reload", "zoom-in", "zoom-out", "zoom-reset", "address-bar", "devtools"] {
@@ -344,15 +344,15 @@ impl Win {
     }
 
     /// The pane this window shows zoomed in workspace `key`.
-    pub fn zoom_of(&self, key: &str, screen: &cmux_linux_core::model::Screen) -> Option<u64> {
+    pub fn zoom_of(&self, key: &str, screen: &cldux_core::model::Screen) -> Option<u64> {
         let panes: Vec<u64> = screen.panes.iter().map(|p| p.id).collect();
-        cmux_linux_core::windows::zoom(self.zoom.borrow().get(key).copied(), screen.zoomed_pane, &panes)
+        cldux_core::windows::zoom(self.zoom.borrow().get(key).copied(), screen.zoomed_pane, &panes)
     }
 
     /// Re-renders the window from a fresh server snapshot.
     pub fn update(self: &Rc<Self>, app: &Rc<App>, tree: &Tree, keys: Vec<String>) {
         // Pinned rows first, groups gathered (Mac sidebar order).
-        let keys = cmux_linux_core::wsmeta::display(&keys, &crate::wsmeta::store()).1;
+        let keys = cldux_core::wsmeta::display(&keys, &crate::wsmeta::store()).1;
         *self.visible.borrow_mut() = keys.clone();
         // Selection stays valid.
         {
@@ -439,14 +439,14 @@ impl Win {
             Some(ws) => {
                 self.content.set_visible_child_name(&ws.key);
                 self.title.set_title(&ws.display_name());
-                let default = format!("{} — cmux", ws.display_name());
+                let default = format!("{} — Cldux", ws.display_name());
                 let tpl = crate::settings_ui::cfg().str("app.windowTitleTemplate");
                 let dir = crate::settings_ui::workspace_dir_label(&ws.key);
-                self.window.set_title(Some(&cmux_linux_core::settings::window_title(&tpl, Some(&ws.display_name()), dir.as_deref(), &self.id, &default)));
+                self.window.set_title(Some(&cldux_core::settings::window_title(&tpl, Some(&ws.display_name()), dir.as_deref(), &self.id, &default)));
             }
             None => {
-                self.title.set_title("cmux");
-                self.window.set_title(Some("cmux"));
+                self.title.set_title("Cldux");
+                self.window.set_title(Some("Cldux"));
             }
         }
         for (k, row) in self.rows.borrow().iter() {
@@ -457,8 +457,8 @@ impl Win {
     }
 
     pub fn update_sidebar(self: &Rc<Self>, app: &Rc<App>, tree: &Tree, keys: &[String]) {
-        use cmux_linux_core::wsmeta::Line;
-        let (lines, _) = cmux_linux_core::wsmeta::display(keys, &crate::wsmeta::store());
+        use cldux_core::wsmeta::Line;
+        let (lines, _) = cldux_core::wsmeta::display(keys, &crate::wsmeta::store());
         let rows_data: Vec<crate::sidebar::RowData> =
             keys.iter().filter_map(|k| tree.workspace(k)).map(|w| app.row_data(w)).collect();
         let sig = format!("{lines:?}{rows_data:?}");
@@ -484,10 +484,10 @@ impl Win {
                     // Rows under an open header get the folder's side borders;
                     // the last one closes the box.
                     if in_group && crate::wsmeta::meta(k).group.is_some() && !crate::wsmeta::meta(k).pinned {
-                        row.add_css_class("cmux-in-group");
+                        row.add_css_class("cldux-in-group");
                         let next_in = matches!(lines.get(li + 1), Some(Line::Row(n)) if crate::wsmeta::meta(n).group.is_some() && !crate::wsmeta::meta(n).pinned);
                         if !next_in {
-                            row.add_css_class("cmux-group-last");
+                            row.add_css_class("cldux-group-last");
                         }
                     }
                     self.list.append(&row);

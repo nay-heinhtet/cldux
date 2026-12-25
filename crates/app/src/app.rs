@@ -4,9 +4,9 @@ use crate::server::{AppEvent, Server};
 use crate::sidebar::RowData;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::model::{Tab, Tree, Workspace};
-use cmux_linux_core::state::{WindowState, WindowsFile};
-use cmux_linux_core::windows::{self, FRONTEND, PROJECTION_SCHEMA, WindowProjection};
+use cldux_core::model::{Tab, Tree, Workspace};
+use cldux_core::state::{WindowState, WindowsFile};
+use cldux_core::windows::{self, FRONTEND, PROJECTION_SCHEMA, WindowProjection};
 use gtk::{gdk, gio, glib};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -29,7 +29,7 @@ pub struct App {
     /// When this run began, as a backup name.
     pub started: String,
     /// Chats offered in rebuilt terminals, by surface, until they are resumed.
-    pub pending_chats: RefCell<HashMap<u64, cmux_linux_core::restore::Chat>>,
+    pub pending_chats: RefCell<HashMap<u64, cldux_core::restore::Chat>>,
     /// The open question dialog and its handler, so tests can answer it.
     pending_dialog: RefCell<Option<(adw::AlertDialog, Rc<dyn Fn(&str)>)>>,
     /// Blocked agents the person has already looked at (local, like focus).
@@ -39,7 +39,7 @@ pub struct App {
     pub hook_dialog: RefCell<Option<adw::AlertDialog>>,
     cell_reported: Cell<bool>,
     save_pending: Cell<bool>,
-    pub look: RefCell<cmux_linux_core::ghostty::TerminalLook>,
+    pub look: RefCell<cldux_core::ghostty::TerminalLook>,
     pub look_css: gtk::CssProvider,
     pub look_monitors: RefCell<Vec<gio::FileMonitor>>,
     /// Workspace key -> font size steps (Mac: workspace terminal font size).
@@ -61,7 +61,7 @@ pub struct App {
     pub hibernated: RefCell<std::collections::HashSet<u64>>,
     pub waking: RefCell<std::collections::HashSet<u64>>,
     /// Canvas layout state per workspace key (shared `canvas` projection).
-    pub canvas: RefCell<std::collections::HashMap<String, cmux_linux_core::canvas::CanvasState>>,
+    pub canvas: RefCell<std::collections::HashMap<String, cldux_core::canvas::CanvasState>>,
     pub search_dialog: RefCell<Option<(adw::Dialog, Rc<dyn Fn()>)>>,
     pub palette_dialog: RefCell<Option<(adw::Dialog, gtk::SearchEntry, Rc<dyn Fn()>)>>,
     pub hook_checks: RefCell<Vec<(String, gtk::CheckButton)>>,
@@ -72,7 +72,7 @@ pub struct App {
     /// Browser tab id -> the window that has its live page.
     pub browser_holders: RefCell<std::collections::HashMap<String, String>>,
     /// Saved layouts of every workspace no blank window holds.
-    pub synced_layouts: Rc<RefCell<std::collections::BTreeMap<String, cmux_linux_core::restore::SavedLayout>>>,
+    pub synced_layouts: Rc<RefCell<std::collections::BTreeMap<String, cldux_core::restore::SavedLayout>>>,
 }
 
 pub fn new_id() -> String {
@@ -90,11 +90,11 @@ impl App {
             fit_pending: Cell::new(false),
             sized_workspaces: Default::default(),
             quitting: Cell::new(false),
-            origin: format!("cmux-linux:{}", glib::user_name().to_string_lossy()),
+            origin: format!("cldux:{}", glib::user_name().to_string_lossy()),
             meta: RefCell::new(Default::default()),
             meta_targets: Default::default(),
             pending_chats: Default::default(),
-            started: cmux_linux_core::backup::stamp(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)),
+            started: cldux_core::backup::stamp(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)),
             pending_dialog: RefCell::new(None),
             seen_blocked: RefCell::new(Default::default()),
             dismissed_notes: RefCell::new(Default::default()),
@@ -129,7 +129,7 @@ impl App {
 
     pub fn start(self: &Rc<Self>) {
         if let Err(e) = self.server.ensure_running() {
-            eprintln!("cmux-linux: server ensure failed: {e}");
+            eprintln!("cldux: server ensure failed: {e}");
         }
         self.start_routine_hibernation();
         let (tx, rx) = async_channel::unbounded();
@@ -209,7 +209,7 @@ impl App {
                 self.new_workspace(&first);
             }
             Ok(_) => {}
-            Err(e) => eprintln!("cmux-linux: cannot read tree: {e}"),
+            Err(e) => eprintln!("cldux: cannot read tree: {e}"),
         }
         self.refresh_now();
         // After a reboot the server keeps workspaces but drops panes whose
@@ -299,7 +299,7 @@ impl App {
                 self.schedule_refresh()
             }
             AppEvent::Bell { .. } => self.schedule_refresh(),
-            AppEvent::Disconnected(e) => eprintln!("cmux-linux: event stream: {e}"),
+            AppEvent::Disconnected(e) => eprintln!("cldux: event stream: {e}"),
         }
     }
 
@@ -328,7 +328,7 @@ impl App {
         let tree = match self.server.tree() {
             Ok(t) => t,
             Err(e) => {
-                eprintln!("cmux-linux: list-workspaces failed: {e}");
+                eprintln!("cldux: list-workspaces failed: {e}");
                 return;
             }
         };
@@ -378,7 +378,7 @@ impl App {
                 Ok(_) => {
                     self.sized_workspaces.borrow_mut().insert(ws.id);
                 }
-                Err(e) => eprintln!("cmux-linux: set-size-policy failed: {e}"),
+                Err(e) => eprintln!("cldux: set-size-policy failed: {e}"),
             }
         }
     }
@@ -425,7 +425,7 @@ impl App {
         let mut showing: HashMap<&str, Vec<&str>> = HashMap::new();
         let mut rendering: HashMap<&str, Vec<&str>> = HashMap::new();
         for (w, keys) in wins.iter().zip(assigned) {
-            let shown = cmux_linux_core::wsmeta::display(keys, &crate::wsmeta::store()).1;
+            let shown = cldux_core::wsmeta::display(keys, &crate::wsmeta::store()).1;
             let selected = w.selected.borrow().clone().filter(|k| shown.contains(k)).or_else(|| shown.first().cloned());
             for ws in tree.workspaces.iter().filter(|ws| keys.contains(&ws.key)) {
                 let Some(screen) = ws.main_screen() else { continue };
@@ -520,7 +520,7 @@ impl App {
             return self.schedule_refresh();
         }
         self.projections_loaded.set(true);
-        eprintln!("cmux-linux: server reachable; saved window state loaded");
+        eprintln!("cldux: server reachable; saved window state loaded");
         self.refresh_now();
         self.rebuild_lost_layouts();
     }
@@ -566,7 +566,7 @@ impl App {
                    "origin": self.origin, "mutation_id": new_id()}),
         );
         if let Err(e) = &res {
-            eprintln!("cmux-linux: put-frontend-projection: {e}");
+            eprintln!("cldux: put-frontend-projection: {e}");
         }
         res.is_ok()
     }
@@ -585,7 +585,7 @@ impl App {
         let states: Vec<WindowState> = self.windows.borrow().iter().map(|w| w.state()).collect();
         file.sessions.insert(self.server.session.clone(), states);
         if let Err(e) = file.save_to(&path) {
-            eprintln!("cmux-linux: cannot save {}: {e}", path.display());
+            eprintln!("cldux: cannot save {}: {e}", path.display());
         }
     }
 
@@ -686,7 +686,7 @@ impl App {
     // ---- workspace actions ----
 
     /// Hands the saved layouts of `keys` to the store `dest`.
-    pub fn move_layouts(&self, keys: &[String], dest: &Rc<RefCell<std::collections::BTreeMap<String, cmux_linux_core::restore::SavedLayout>>>) {
+    pub fn move_layouts(&self, keys: &[String], dest: &Rc<RefCell<std::collections::BTreeMap<String, cldux_core::restore::SavedLayout>>>) {
         let mut stores = vec![self.synced_layouts.clone()];
         stores.extend(self.windows.borrow().iter().filter(|w| w.blank).map(|w| w.saved_layouts.clone()));
         for store in stores.iter().filter(|s| !Rc::ptr_eq(s, dest)) {
@@ -720,14 +720,14 @@ impl App {
         if cfg.bool("notifications.sound") {
             play_notification_sound(&cfg.str("notifications.customSoundFilePath"));
         }
-        let n = gio::Notification::new(if title.is_empty() { "cmux" } else { title });
+        let n = gio::Notification::new(if title.is_empty() { "Cldux" } else { title });
         if !body.is_empty() {
             n.set_body(Some(body));
         }
         let target = surface.map(|s| s.to_string()).unwrap_or_default();
         n.set_default_action_and_target_value("app.open-notification", Some(&target.to_variant()));
-        n.set_icon(&gio::ThemedIcon::new("com.cmuxterm.CmuxLinux"));
-        self.gtk_app.send_notification(Some(&format!("cmux-{id}")), &n);
+        n.set_icon(&gio::ThemedIcon::new("io.github.nay_heinhtet.Cldux"));
+        self.gtk_app.send_notification(Some(&format!("cldux-{id}")), &n);
     }
 
     /// Activated from a desktop notification: show and focus its pane.
@@ -763,7 +763,7 @@ impl App {
         }
     }
 
-    /// Settings from `~/.config/cmux/config.toml` (or `CMUX_LINUX_CONFIG`).
+    /// Settings from `~/.config/cldux/config.toml` (or `CLDUX_CONFIG`).
     pub fn load_settings(&self) {
         let path = settings_path();
         let table: toml::Table = std::fs::read_to_string(&path).ok().and_then(|t| t.parse().ok()).unwrap_or_default();
@@ -792,7 +792,7 @@ impl App {
         let Some((cw, ch)) = size else { return };
         if crate::cef_host::CELL.with(|c| c.replace((cw, ch))) != (cw, ch) || !self.cell_reported.replace(true) {
             if let Err(e) = self.server.call("set-cell-pixels", json!({"width_px": cw, "height_px": ch})) {
-                eprintln!("cmux-linux: set-cell-pixels: {e}");
+                eprintln!("cldux: set-cell-pixels: {e}");
             }
             // The server rescales browser grids to keep their pixel size;
             // make every browser report its grid again at the new cell size.
@@ -1026,7 +1026,7 @@ impl App {
         };
         if unread {
             if let Err(e) = self.server.call("ack-tab-notifications", json!({"surface": surface})) {
-                eprintln!("cmux-linux: ack-tab-notifications: {e}");
+                eprintln!("cldux: ack-tab-notifications: {e}");
             }
             self.schedule_refresh();
         }
@@ -1041,7 +1041,7 @@ impl App {
     }
 
     pub fn row_data(&self, ws: &Workspace) -> RowData {
-        use cmux_linux_core::sidebar::format_branch_line;
+        use cldux_core::sidebar::format_branch_line;
         let meta = self.meta.borrow();
         let m = meta.workspaces.get(&ws.key).cloned().unwrap_or_default();
         crate::settings_ui::set_workspace_dir(&ws.key, m.branch_lines.first().and_then(|(_, d)| d.first()).map(String::as_str));
@@ -1132,11 +1132,11 @@ impl App {
         }
     }
 
-    /// Publishes this app's focus for `cmux` scripts (`client-focus`); the
+    /// Publishes this app's focus for `cldux` scripts (`client-focus`); the
     /// shared active fields stay untouched.
     pub fn report_focus(&self, pane: u64, surface: u64) {
         let idx = self.tree.borrow().locate_pane(pane).and_then(|(_, _, p)| p.tabs.iter().position(|t| t.surface == surface));
-        let mut params = json!({"client_id": cmux_linux_core::windows::FRONTEND, "pane": pane});
+        let mut params = json!({"client_id": cldux_core::windows::FRONTEND, "pane": pane});
         if let Some(i) = idx {
             params["tab"] = json!(i);
         }
@@ -1352,7 +1352,7 @@ impl App {
         }
     }
 
-    pub fn resize_pane(self: &Rc<Self>, win: &Rc<Win>, dir: cmux_linux_core::model::ResizeDir) {
+    pub fn resize_pane(self: &Rc<Self>, win: &Rc<Win>, dir: cldux_core::model::ResizeDir) {
         let Some(pane) = self.current_pane(win) else { return };
         let target = {
             let tree = self.tree.borrow();
@@ -1393,7 +1393,7 @@ impl App {
 
     pub fn set_split_ratio(&self, split: u64, ratio: f64) {
         if let Err(e) = self.server.call("set-split-ratio", json!({"split": split, "ratio": ratio})) {
-            eprintln!("cmux-linux: set-split-ratio: {e}");
+            eprintln!("cldux: set-split-ratio: {e}");
         }
     }
 
@@ -1557,7 +1557,7 @@ impl App {
         }
         let Some(node) = snap.to_node() else {
             return eprintln!(
-                "cmux-linux: empty snapshot (mapped={} drawable={} suspended={} {}x{})",
+                "cldux: empty snapshot (mapped={} drawable={} suspended={} {}x{})",
                 w.is_mapped(),
                 w.is_drawable(),
                 win.window.is_suspended(),
@@ -1568,7 +1568,7 @@ impl App {
         let Some(renderer) = win.window.renderer() else { return };
         let tex = renderer.render_texture(&node, Some(&gtk::graphene::Rect::new(0.0, 0.0, width as f32, height as f32)));
         if let Err(e) = tex.save_to_png(&path) {
-            eprintln!("cmux-linux: screenshot {path}: {e}");
+            eprintln!("cldux: screenshot {path}: {e}");
         }
     }
 
@@ -1630,9 +1630,9 @@ impl App {
     }
 
     pub fn error(&self, msg: &str) {
-        eprintln!("cmux-linux: {msg}");
+        eprintln!("cldux: {msg}");
         if let Some(w) = self.windows.borrow().first() {
-            let d = adw::AlertDialog::new(Some("cmux"), Some(msg));
+            let d = adw::AlertDialog::new(Some("Cldux"), Some(msg));
             d.add_response("ok", "OK");
             d.present(Some(&w.window));
         }
@@ -1662,13 +1662,13 @@ pub fn open_uri(uri: &str) {
 }
 
 pub fn settings_path() -> std::path::PathBuf {
-    if let Some(p) = std::env::var_os("CMUX_LINUX_CONFIG") {
+    if let Some(p) = std::env::var_os("CLDUX_CONFIG") {
         return p.into();
     }
     std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| cmux_linux_core::state::home().join(".config"))
-        .join("cmux/config.toml")
+        .unwrap_or_else(|| cldux_core::state::home().join(".config"))
+        .join("cldux/config.toml")
 }
 
 /// A one-line text prompt (rename dialogs).
@@ -1708,7 +1708,7 @@ pub fn play_notification_sound(custom: &str) -> Option<String> {
     for (cmd, args) in tries {
         if std::process::Command::new(cmd).args(&args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_ok() {
             let used = format!("{cmd} {}", args.join(" "));
-            eprintln!("cmux-linux: notification sound: {used}");
+            eprintln!("cldux: notification sound: {used}");
             return Some(used);
         }
     }

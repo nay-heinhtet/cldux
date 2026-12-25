@@ -32,7 +32,7 @@ pub struct Server {
 }
 
 pub fn cmux_tui_bin() -> String {
-    std::env::var("CMUX_LINUX_SERVER_BIN").unwrap_or_else(|_| "cmux-tui".into())
+    cldux_core::state::server_bin()
 }
 
 impl Server {
@@ -122,16 +122,16 @@ impl Server {
         unreachable!()
     }
 
-    pub fn tree(&self) -> Result<cmux_linux_core::model::Tree, String> {
+    pub fn tree(&self) -> Result<cldux_core::model::Tree, String> {
         let v = self.call("list-workspaces", Value::Null)?;
-        cmux_linux_core::model::Tree::from_value(&v).map_err(|e| e.to_string())
+        cldux_core::model::Tree::from_value(&v).map_err(|e| e.to_string())
     }
 
     /// Runs the event thread. It reconnects forever with a short backoff.
     pub fn spawn_events(&self, tx: async_channel::Sender<AppEvent>) {
         let socket = self.socket.clone();
         std::thread::Builder::new()
-            .name("cmux-events".into())
+            .name("cldux-events".into())
             .spawn(move || {
                 loop {
                     let config = ClientConfig::from_socket_path(&socket)

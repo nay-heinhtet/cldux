@@ -1,13 +1,13 @@
-//! First-run offer to install agent hooks (`cmux agent hook install`).
+//! First-run offer to install agent hooks (`cldux agent hook install`).
 
 use crate::app::App;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::hooks::{self, HookStatus};
+use cldux_core::hooks::{self, HookStatus};
 use std::rc::Rc;
 
 fn flag_path() -> std::path::PathBuf {
-    cmux_linux_core::state::state_dir().join("hooks-offered")
+    cldux_core::state::state_dir().join("hooks-offered")
 }
 
 impl App {
@@ -21,10 +21,10 @@ impl App {
 
     /// Shows the offer once per user; later from the menu.
     pub fn maybe_offer_hooks(self: &Rc<Self>, win: &Rc<Win>) {
-        if flag_path().exists() || std::env::var_os("CMUX_LINUX_NO_ONBOARDING").is_some() {
+        if flag_path().exists() || std::env::var_os("CLDUX_NO_ONBOARDING").is_some() {
             return;
         }
-        let _ = std::fs::create_dir_all(cmux_linux_core::state::state_dir());
+        let _ = std::fs::create_dir_all(cldux_core::state::state_dir());
         let _ = std::fs::write(flag_path(), b"1");
         self.show_hook_dialog(win);
     }
@@ -41,7 +41,7 @@ impl App {
         };
         let d = adw::AlertDialog::new(
             Some("Connect Your Coding Agents"),
-            Some("cmux installs hooks so agents report when they are working, waiting for you, or done. That drives the pane rings, the notification panel and the sidebar. Restart running agents afterwards."),
+            Some("Cldux installs hooks so agents report when they are working, waiting for you, or done. That drives the pane rings, the notification panel and the sidebar. Restart running agents afterwards."),
         );
         let list = gtk::ListBox::new();
         list.add_css_class("boxed-list");

@@ -25,6 +25,7 @@ for line in d.split("\n"):
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"')
 rows = []
 for a, label in labels.items():
+    label = label.replace("cmux", "Cldux")
     sc = out.get(a)
     if sc is None:
         rows.append(f'    MacShortcut {{ action: "{a}", label: "{esc(label)}", key: None, cmd: false, shift: false, opt: false, ctrl: false }},')

@@ -2,7 +2,7 @@
 //!
 //! Synced windows show the same workspaces. A blank window claims its own in
 //! its `frontend_projection`. The server's workspace order stays the single order, so
-//! `cmux workspace list` matches what the window shows.
+//! `cldux workspace list` matches what the window shows.
 
 use crate::backup::Snapshot;
 use crate::restore::SavedLayout;
@@ -22,7 +22,7 @@ pub struct WindowProjection {
 }
 
 pub const PROJECTION_SCHEMA: u32 = 1;
-pub const FRONTEND: &str = "cmux-linux";
+pub const FRONTEND: &str = "cldux";
 
 /// Which workspaces each window shows. `wins[i]` is (blank, claimed keys).
 ///

@@ -1,4 +1,4 @@
-cmux-linux
+Cldux
 Copyright (C) 2026 nay-heinhtet
 
 This program is free software: you can redistribute it and/or modify it under
@@ -9,10 +9,12 @@ version. It comes with NO WARRANTY. See LICENSE for the full text.
 Origin
 ------
 
-cmux-linux is an unofficial Linux port of cmux
+Cldux, called cmux-linux until it was renamed, is an unofficial Linux client
+for cmux
 (https://github.com/manaflow-ai/cmux), Copyright (c) 2024-present Manaflow, Inc.
 and contributors, licensed GPL-3.0-or-later. It is not made, supported or
-endorsed by Manaflow, Inc. "cmux" and its logo belong to their owner.
+endorsed by, or affiliated with, Manaflow, Inc. or Anthropic. "cmux" and its
+logo belong to their owner.
 
 It is a modified work, based on cmux commit
 dd0ff4a4222eb9d2be1c577b6cd6221cf2e489b9 (27 November 2026). Changes began on
@@ -22,7 +24,6 @@ or generated from cmux:
 
 - the translations and the keyboard shortcut table
 - the Chief prompt, adapted for Linux
-- the app icon
 
 Third-party parts
 -----------------

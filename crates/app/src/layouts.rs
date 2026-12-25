@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::i18n::tr;
 use crate::window::Win;
 use adw::prelude::*;
-use cmux_linux_core::restore::{SavedLayout, SavedTab};
+use cldux_core::restore::{SavedLayout, SavedTab};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -16,7 +16,7 @@ const SUBJECT: &str = "layout-templates";
 
 impl App {
     pub fn layout_templates(&self) -> (u64, BTreeMap<String, SavedLayout>) {
-        let cur = self.server.call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT})).ok();
+        let cur = self.server.call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT})).ok();
         let rev = cur.as_ref().and_then(|c| c.get("projection_revision")).and_then(Value::as_u64).unwrap_or(0);
         let map = cur.as_ref().and_then(|c| c.get("projection")).and_then(|p| serde_json::from_value(p.clone()).ok()).unwrap_or_default();
         (rev, map)
@@ -26,8 +26,8 @@ impl App {
         for attempt in 0..5 {
             let (rev, mut map) = self.layout_templates();
             f(&mut map);
-            let mut req = json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
-                "projection": map, "origin": "cmux-linux", "mutation_id": format!("layouts-{}-{rev}-{attempt}", std::process::id())});
+            let mut req = json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
+                "projection": map, "origin": "cldux", "mutation_id": format!("layouts-{}-{rev}-{attempt}", std::process::id())});
             if rev > 0 {
                 req["expected_projection_revision"] = json!(rev);
             }

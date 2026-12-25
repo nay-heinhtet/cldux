@@ -11,7 +11,7 @@ pub const MAC_DEFAULTS: &[MacShortcut] = &[
     MacShortcut { action: "newWindow", label: "New Window", key: Some("n"), cmd: true, shift: true, opt: false, ctrl: false },
     MacShortcut { action: "closeWindow", label: "Close Window", key: Some("w"), cmd: true, shift: false, opt: false, ctrl: true },
     MacShortcut { action: "toggleFullScreen", label: "Toggle Full Screen", key: Some("f"), cmd: true, shift: false, opt: false, ctrl: true },
-    MacShortcut { action: "quit", label: "Quit cmux", key: Some("q"), cmd: true, shift: false, opt: false, ctrl: false },
+    MacShortcut { action: "quit", label: "Quit Cldux", key: Some("q"), cmd: true, shift: false, opt: false, ctrl: false },
     MacShortcut { action: "toggleSidebar", label: "Toggle Left Sidebar", key: Some("b"), cmd: true, shift: false, opt: false, ctrl: false },
     MacShortcut { action: "focusSidebar", label: "Focus Sidebar", key: None, cmd: false, shift: false, opt: false, ctrl: false },
     MacShortcut { action: "showWindowHints", label: "Click by Hint", key: Some("j"), cmd: true, shift: false, opt: false, ctrl: false },

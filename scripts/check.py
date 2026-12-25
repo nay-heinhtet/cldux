@@ -5,26 +5,34 @@ pass or fail. Takes a few minutes and needs no help.
     scripts/check.py [--no-previous] [--only NAME[,NAME]]
 
 CHECK_BIN_DIR       build under test (default: <target>/release)
-CHECK_PREVIOUS_DIR  the previous package's files (default: /usr/lib/cmux-linux)
+CHECK_PREVIOUS_DIR  the previous package's files (default: /usr/lib/cldux, else\n                    /usr/lib/cmux-linux, the package from before the rename)
 CHECK_SERVER_BIN    cmux-tui to use (default: the previous package's)
 
 Nothing of yours is touched: home, state, config, runtime folder, D-Bus
 session and display are all private and removed afterwards.
 """
-import argparse, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time
+import argparse, hashlib, http.server, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = REPO / "tests/fixtures/check"
 SESSION = "check"
-APP_ID = f"com.cmuxterm.CmuxLinux.s_{SESSION}"
+ID = "io.github.nay_heinhtet.Cldux"
+APP_ID = f"{ID}.s_{SESSION}"
+# The previous package may still have the old names.
+OLD_APP_ID = f"com.cmuxterm.CmuxLinux.s_{SESSION}"
 # Never run from the menu sweep: they end the app or reach outside the sandbox.
 SKIP_ACTIONS = re.compile(r"quit|close|sleep|lock|update|logout|restart", re.I)
 MARK = "check-history-7351"
-DOCK = "cmux-linux:dock"
+DOCK = "cldux:dock"
+OLD_DOCK = "cmux-linux:dock"
 
 
 class Fail(Exception):
+    pass
+
+
+class Skip(Exception):
     pass
 
 
@@ -83,6 +91,11 @@ def sandbox_processes(root, keep=()):
 HOST = ("kwin_wayland", "dbus-daemon", "dbus-run-sessio", "gdbus")
 
 
+def old_named(bin_dir):
+    """Whether this is a package from before the rename."""
+    return not (bin_dir / "cldux-app").exists() and (bin_dir / "cmux-linux").exists()
+
+
 def kill(pids):
     for p in pids:
         try:
@@ -97,6 +110,7 @@ class Box:
         self.display = None
         self.bin_dir, self.previous_dir, self.server_bin = bin_dir, previous_dir, server_bin
         self.app = None
+        self.app_id = APP_ID
         self.log = self.root / "app.log"
 
     def env(self):
@@ -111,13 +125,28 @@ class Box:
     # -- the app --
 
     def start(self, bin_dir=None, server=None):
-        env = self.env()
-        env["CMUX_LINUX_SERVER_BIN"] = str(server or self.server_bin)
-        env["CHECK_REAL_SERVER"] = str(self.server_bin)
-        with open(self.log, "ab") as log:
-            self.app = subprocess.Popen([str((bin_dir or self.bin_dir) / "cmux-linux"), "--session", SESSION],
-                                        env=env, stdout=log, stderr=log, start_new_session=True)
+        self.spawn(bin_dir, server)
         self.wait_ready()
+
+    def spawn(self, bin_dir=None, server=None):
+        bin_dir = bin_dir or self.bin_dir
+        env = self.env()
+        env["CLDUX_SERVER_BIN"] = env["CMUX_LINUX_SERVER_BIN"] = str(server or self.server_bin)
+        env["CHECK_REAL_SERVER"] = str(self.server_bin)
+        old = old_named(bin_dir)
+        self.app_id = OLD_APP_ID if old else APP_ID
+        with open(self.log, "ab") as log:
+            self.app = subprocess.Popen([str(bin_dir / ("cmux-linux" if old else "cldux-app")), "--session", SESSION],
+                                        env=env, stdout=log, stderr=log, start_new_session=True)
+
+    def cli(self, *args, bin_dir=None):
+        bin_dir = bin_dir or self.bin_dir
+        env = self.env()
+        env["CLDUX_SERVER_BIN"] = env["CMUX_LINUX_SERVER_BIN"] = str(self.server_bin)
+        r = subprocess.run([str(bin_dir / ("cmux" if old_named(bin_dir) else "cldux")), "--session", SESSION, *args],
+                           env=env, capture_output=True, text=True, timeout=60)
+        expect(r.returncode == 0, f"command {args} failed: {r.stderr}")
+        return r.stdout
 
     def wait_ready(self):
         """Until the app answers on the bus and has had time to act on what it found."""
@@ -134,8 +163,8 @@ class Box:
 
     def action(self, name, arg=None):
         param = "[]" if arg is None else "[<'%s'>]" % arg.replace("\\", "\\\\").replace("'", "\\'")
-        return subprocess.run(["gdbus", "call", "--session", "--timeout", "10", "--dest", APP_ID,
-                               "--object-path", "/" + APP_ID.replace(".", "/"),
+        return subprocess.run(["gdbus", "call", "--session", "--timeout", "10", "--dest", self.app_id,
+                               "--object-path", "/" + self.app_id.replace(".", "/"),
                                "--method", "org.freedesktop.Application.ActivateAction", name, param, "{}"],
                               env=self.env(), capture_output=True).returncode == 0
 
@@ -172,11 +201,11 @@ class Box:
         return int(m.group(1)) if m else None
 
     def workspaces(self):
-        return [w for w in self.call("list-workspaces")["workspaces"] if w.get("name") != DOCK]
+        return [w for w in self.call("list-workspaces")["workspaces"] if w.get("name") not in (DOCK, OLD_DOCK)]
 
     def docks(self):
         """The live Dock shells."""
-        return [t for w in self.call("list-workspaces")["workspaces"] if w.get("name") == DOCK
+        return [t for w in self.call("list-workspaces")["workspaces"] if w.get("name") in (DOCK, OLD_DOCK)
                 for s in w["screens"] for p in s["panes"] for t in p["tabs"] if not t.get("dead")]
 
     def running(self, command):
@@ -236,20 +265,20 @@ def sandbox_env(root):
     os.chmod(root / "run", 0o700)
     for f in ("claude", "xdg-open"):
         os.symlink(FIXTURES / f, root / "bin" / f)
-    e = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE|ANTHROPIC|CMUX|XDG_|WAYLAND|DISPLAY|DBUS_", k)}
+    e = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE|ANTHROPIC|CMUX|CLDUX|XDG_|WAYLAND|DISPLAY|DBUS_", k)}
     e.update(HOME=str(home), XDG_RUNTIME_DIR=str(root / "run"), XDG_STATE_HOME=str(home / "state"),
              XDG_CONFIG_HOME=str(home / "config"), XDG_DATA_HOME=str(home / "data"), XDG_CACHE_HOME=str(home / "cache"),
              SHELL="/bin/bash", BROWSER="true", PATH=f"{root / 'bin'}:{e['PATH']}", WAYLAND_DISPLAY="wayland-check",
-             CMUX_LINUX_NO_ONBOARDING="1", CHECK_ROOT=str(root))
+             CLDUX_NO_ONBOARDING="1", CMUX_LINUX_NO_ONBOARDING="1", CHECK_ROOT=str(root))
     return e
 
 
 # ---- the checks, in the order they build on each other ----
 
-def setup(box):
+def setup(box, bin_dir=None):
     """Two panes in two folders: a program and history in one, a chat in the other."""
     home = box.root / "home"
-    box.start()
+    box.start(bin_dir)
     first = wait_for("the app opened no terminal", lambda: [t for t in box.tabs()], 60)[0]["surface"]
     box.call("send", surface=first, text=f"cd {home}/proj-a && echo {MARK} && sleep 7351\n")
     pane = box.workspaces()[0]["screens"][0]["panes"][0]["id"]
@@ -327,11 +356,11 @@ def wiped_state(box):
     same_layout(box, "before wiping")
     time.sleep(25)
     box.kill_app()
-    state = box.root / "home/state/cmux-linux"
+    state = box.root / "home/state/cldux"
     expect(list((state / "backups" / SESSION).glob("2*")), "no backup was written")
     windows = json.loads((state / "windows.json").read_text())["sessions"][SESSION]
     for subject in ["synced"] + [w["id"] for w in windows]:
-        box.call("put-frontend-projection", frontend="cmux-linux", scope="personal" if subject != "synced" else "shared",
+        box.call("put-frontend-projection", frontend="cldux", scope="personal" if subject != "synced" else "shared",
                  subject_key=subject, schema_version=1, projection={}, origin="check", mutation_id=f"wipe-{subject}-{time.time()}")
     box.reboot()
     box.start()
@@ -340,7 +369,9 @@ def wiped_state(box):
 
 
 def previous_package(box):
-    expect((box.previous_dir / "cmux-linux").exists(),
+    if old_named(box.previous_dir):
+        raise Skip("the previous package has the old names and its own data; data_carry_over covers going back")
+    expect((box.previous_dir / "cldux-app").exists(),
            f"no previous package in {box.previous_dir}; pass --no-previous once if there is none")
     box.reboot()
     box.start(bin_dir=box.previous_dir)
@@ -435,6 +466,172 @@ def menu_actions(box):
     expect(not crashed, f"the app crashed on: {', '.join(crashed)}")
 
 
+# ---- the rename: data carried over from the old names ----
+
+class Site(http.server.BaseHTTPRequestHandler):
+    """/set stores a login cookie; /home records the cookie each visit sends."""
+    seen = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path == "/set":
+            self.send_response(302)
+            self.send_header("Set-Cookie", "session=carried; Max-Age=86400; Path=/")
+            self.send_header("Location", "/home")
+            self.end_headers()
+            return
+        if self.path == "/home":
+            self.seen.append(self.headers.get("Cookie", ""))
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<title>check</title>home")
+
+
+def snapshot(*folders):
+    """Every file under the folders, by content."""
+    out = {}
+    for folder in folders:
+        for f in sorted(folder.rglob("*")):
+            if f.is_file() and not f.is_symlink():
+                out[str(f)] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+def record(box, frontend, subject, scope="shared"):
+    return box.call("get-frontend-projection", frontend=frontend, scope=scope, subject_key=subject).get("projection")
+
+
+def refused(box, why, untouched=False):
+    """The new app must say why, and copy nothing it marks as done."""
+    marker = box.root / "home/state/cldux/carried-session-check"
+    box.log.write_bytes(b"")
+    box.spawn()
+    try:
+        wait_for(f"the app did not say that {why!r}", lambda: why in box.log.read_text(errors="replace"), 40)
+        time.sleep(3)
+        expect(not marker.exists(), "the carry-over was marked done")
+        expect(not untouched or not (box.root / "home/state/cldux").exists(), "data was copied all the same")
+    finally:
+        box.kill_app()
+
+
+def data_carry_over(box):
+    old = box.previous_dir
+    if (old / "cldux-app").exists():
+        raise Skip("the previous package already has the new names")
+    expect(old_named(old), f"no previous package in {old}")
+    home = box.root / "home"
+    settings = home / "config/cmux/config.toml"
+    settings.parent.mkdir(parents=True)
+    settings.write_text("[notifications]\nsound = false\n")
+    (home / "config/cmux/cmux.json").write_text("{}\n")
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{web.server_port}"
+
+    # The old package makes a Layout, a login, a named layout, a canvas and a Dock shell.
+    setup(box, old)
+    pane = box.workspaces()[0]["screens"][0]["panes"][0]["id"]
+    box.call("new-browser-tab", url=f"{url}/set", pane=pane)
+    wait_for("the old app's browser did not log in", lambda: any("carried" in c for c in Site.seen), 60)
+    box.test_action("layout-save checkname")
+    box.cli("canvas", "mode", "canvas", bin_dir=old)
+    box.cli("chief", "memory", "add", "likes tea", bin_dir=old)
+    state = home / "state/cmux-linux"
+    (state / "trusted-commands.json").write_text('["check-trusted"]')
+    surface = open_dock(box)[0]["surface"]
+    time.sleep(2)
+    box.call("send", surface=surface, text="sleep 7352\n")
+    dock_program = wait_for("the Dock program did not start", lambda: box.running("sleep 7352"))
+    time.sleep(40)  # a periodic save, and the browser writing its cookies out
+    box.wanted = box.layout()
+
+    old_app = box.app
+    box.app = None
+    try:
+        refused(box, "is still running", untouched=True)
+    finally:
+        box.app = old_app
+        box.app_id = OLD_APP_ID
+
+    # The package is swapped while the server and its programs live on.
+    box.kill_app()
+    time.sleep(3)
+    programs = box.programs()
+    saved = {s: record(box, "cmux-linux", s) for s in ("canvas", "layout-templates")}
+    expect(all(saved.values()), f"the old package stored nothing to carry: {saved}")
+    old_folders = (home / "config/cmux", state, home / "data/cmux-linux")
+    before = snapshot(*old_folders)
+
+    blocked = next((state / "scrollback").rglob("*.ansi"))
+    blocked.chmod(0)
+    try:
+        refused(box, "could not be copied")
+    finally:
+        blocked.chmod(0o600)
+
+    Site.seen.clear()
+    box.start()
+    same_layout(box, "in Cldux")
+    expect(box.programs() == programs, f"running programs changed: {programs} -> {box.programs()}")
+    wait_for("the login did not carry over", lambda: any("carried" in c for c in Site.seen), 60)
+    expect(box.docks()[0]["surface"] == surface and box.running("sleep 7352") == dock_program,
+           "the Dock shell did not carry over")
+    names = [w.get("name") for w in box.call("list-workspaces")["workspaces"]]
+    expect(DOCK in names and OLD_DOCK not in names, f"the Dock workspace was not renamed: {names}")
+    for subject, value in saved.items():
+        expect(record(box, "cldux", subject) == value, f"the {subject} record did not carry over")
+        expect(record(box, "cmux-linux", subject) == value, f"the old {subject} record was changed")
+    new_settings = home / "config/cldux/config.toml"
+    expect(new_settings.read_text() == settings.read_text(), "the settings did not carry over")
+    expect("check-trusted" in (home / "state/cldux/trusted-commands.json").read_text(), "trusted commands were lost")
+    expect("likes tea" in box.cli("chief", "memory", "list"), "Chief's memory was lost")
+    expect(snapshot(*old_folders) == before, "files of the old package were changed")
+
+    box.reboot()
+    box.start()
+    rebooted(box)  # the layout, the history and the offer to resume the chat
+
+    # A second start does not copy again.
+    box.kill_app()
+    settings.write_text("[notifications]\nsound = true\n")
+    box.start()
+    expect("false" in new_settings.read_text(), "a second start copied the old data again")
+
+    box.reboot()
+    box.start(old)
+    same_layout(box, "back in the old package", 60)
+    web.shutdown()
+
+
+# ---- the rename: what the package installs ----
+
+def names(bin_dir, server, work):
+    """Packages the build and looks at what would be installed."""
+    pkg = Path(tempfile.mkdtemp(prefix="check-pkg-", dir=work))
+    try:
+        env = dict(os.environ, pkgdir=str(pkg), startdir=str(REPO / "packaging/arch"),
+                   CLDUX_BUILD_DIR=str(bin_dir), CLDUX_SERVER_SRC=str(server))
+        r = subprocess.run(["bash", "-ec", 'source "$startdir/PKGBUILD"; package; echo "conflicts=${conflicts[*]}"'],
+                           env=env, capture_output=True, text=True)
+        expect(r.returncode == 0, f"packaging failed: {r.stderr}")
+        commands = sorted(f.name for f in (pkg / "usr/bin").iterdir())
+        expect(commands == ["cldux"], f"the package installs these commands: {commands}")
+        entries = sorted(f.name for f in (pkg / "usr/share/applications").iterdir())
+        expect(entries == [f"{ID}.desktop"], f"the package installs these launcher entries: {entries}")
+        text = (pkg / "usr/share/applications" / entries[0]).read_text()
+        expect("x-scheme-handler" not in text, "the launcher entry registers a link handler")
+        expect("cmux-linux" in r.stdout.split("conflicts=")[-1].split(), "the package does not conflict with cmux-linux")
+        v = subprocess.run([str(pkg / "usr/bin/cldux"), "version"], capture_output=True, text=True)
+        expect(v.stdout.startswith("cldux "), f"the installed command does not run: {v.stdout}{v.stderr}")
+    finally:
+        shutil.rmtree(pkg, ignore_errors=True)
+
+
+CARRY = [data_carry_over]
 BLOCKING = [kill_app, kill_server, fake_reboot, late_server, wiped_state, previous_package, dock_survives,
             window_close_asks, quit_asks]
 WARNING = [processes_after_quit, menu_actions]
@@ -448,57 +645,99 @@ def target_dir():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--no-previous", action="store_true", help="skip the previous-package check (first release only)")
+    ap.add_argument("--no-previous", action="store_true", help="skip the previous-package checks (first release only)")
     ap.add_argument("--only", help="run only these checks (comma separated); not a full pass")
     args = ap.parse_args()
     only = set(args.only.split(",")) if args.only else None
-    known = {"unit_tests", *(f.__name__ for f in BLOCKING + WARNING)}
+    known = {"unit_tests", "names", *(f.__name__ for f in CARRY + BLOCKING + WARNING)}
     if only and only - known:
         ap.error(f"unknown check: {', '.join(only - known)}; known: {', '.join(sorted(known))}")
+    if os.environ.get("CHECK_ROOT"):
+        return sandboxed(args, only)
 
-    if not os.environ.get("CHECK_ROOT"):
-        failed = []
-        if not only or "unit_tests" in only:
-            r = subprocess.run(["cargo", "test", "--quiet"], cwd=REPO)
-            print(("PASS" if r.returncode == 0 else "FAIL") + "  unit_tests", flush=True)
-            failed = [] if r.returncode == 0 else ["unit_tests"]
-            if only == {"unit_tests"}:
-                return r.returncode
-        # Everything else runs on a D-Bus session of its own.
-        env = sandbox_env(Path(tempfile.mkdtemp(prefix="cmux-check-")))
-        env["CHECK_UNIT_FAILED"] = ",".join(failed)
-        # The build paths are worked out with the real home, before it is hidden.
-        env["CHECK_BIN_DIR"] = os.environ.get("CHECK_BIN_DIR") or str(target_dir() / "release")
-        os.execvpe("dbus-run-session", ["dbus-run-session", f"--config-file={FIXTURES / 'dbus.conf'}", "--",
-                                        sys.executable, __file__, *sys.argv[1:]], env)
-
-    root = Path(os.environ["CHECK_ROOT"])
-    bin_dir = Path(os.environ["CHECK_BIN_DIR"]).resolve()
-    previous = Path(os.environ.get("CHECK_PREVIOUS_DIR", "/usr/lib/cmux-linux"))
-    server = Path(os.environ.get("CHECK_SERVER_BIN") or previous / "cmux-tui")
-    for f in (bin_dir / "cmux-linux", server):
+    target = target_dir()
+    # The build paths are worked out with the real home, before it is hidden.
+    bin_dir = Path(os.environ.get("CHECK_BIN_DIR") or target / "release").resolve()
+    previous = os.environ.get("CHECK_PREVIOUS_DIR") or next(
+        (d for d in ("/usr/lib/cldux", "/usr/lib/cmux-linux") if Path(d).is_dir()), "/usr/lib/cldux")
+    server = Path(os.environ.get("CHECK_SERVER_BIN") or Path(previous) / "cmux-tui")
+    for f in (bin_dir / "cldux-app", bin_dir / "cldux", server):
         if not f.exists():
             print(f"FAIL  missing {f}; build first (cargo build --release)")
-            shutil.rmtree(root, ignore_errors=True)
             return 1
 
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
-    failed = [x for x in os.environ.get("CHECK_UNIT_FAILED", "").split(",") if x]
+    failed = []
+    if not only or "unit_tests" in only:
+        r = subprocess.run(["cargo", "test", "--quiet"], cwd=REPO)
+        print(("PASS" if r.returncode == 0 else "FAIL") + "  unit_tests", flush=True)
+        failed += [] if r.returncode == 0 else ["unit_tests"]
+    if not only or "names" in only:
+        try:
+            names(bin_dir, server, bin_dir.parent)
+            print("PASS  names", flush=True)
+        except Fail as e:
+            failed.append("names")
+            print(f"FAIL  names: {e}", flush=True)
+
     warnings = []
-    box = Box(root, bin_dir, previous, server)
+    for suite, checks in (("carry", CARRY), ("main", BLOCKING + WARNING)):
+        if only and not only & {f.__name__ for f in checks}:
+            continue
+        if suite == "carry" and args.no_previous:
+            continue
+        # Each suite has a home of its own, on a D-Bus session of its own.
+        root = Path(tempfile.mkdtemp(prefix="cldux-check-"))
+        env = sandbox_env(root)
+        env.update(CHECK_SUITE=suite, CHECK_BIN_DIR=str(bin_dir), CHECK_PREVIOUS_DIR=previous,
+                   CHECK_SERVER_BIN=str(server))
+        child = subprocess.Popen(["dbus-run-session", f"--config-file={FIXTURES / 'dbus.conf'}", "--",
+                                  sys.executable, __file__, *sys.argv[1:]], env=env)
+        try:
+            child.wait()
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                child.wait()
+        try:
+            result = json.loads((bin_dir.parent / f"check-{suite}.json").read_text())
+            (bin_dir.parent / f"check-{suite}.json").unlink()
+        except (OSError, ValueError):
+            result = {"failed": [f"{suite} suite did not finish"], "warnings": []}
+        failed += result["failed"]
+        warnings += result["warnings"]
+        shutil.rmtree(root, ignore_errors=True)
+
+    print(f"\nwarnings: {', '.join(warnings) or 'none'}")
+    if failed:
+        print(f"RESULT: FAIL ({', '.join(failed)})")
+        return 1
+    print("RESULT: PASS" + (" (partial run)" if only or args.no_previous else ""))
+    return 0
+
+
+def sandboxed(args, only):
+    suite = os.environ["CHECK_SUITE"]
+    root = Path(os.environ["CHECK_ROOT"])
+    bin_dir = Path(os.environ["CHECK_BIN_DIR"])
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    failed, warnings = [], []
+    box = Box(root, bin_dir, Path(os.environ["CHECK_PREVIOUS_DIR"]), Path(os.environ["CHECK_SERVER_BIN"]))
     try:
         box.start_display()
-        setup(box)
-        for check in BLOCKING + WARNING:
+        if suite == "main":
+            setup(box)
+        for check in CARRY if suite == "carry" else BLOCKING + WARNING:
             name = check.__name__
             if (only and name not in only) or (args.no_previous and check is previous_package):
                 continue
             began = time.time()
             try:
-                if not box.alive() and check not in WARNING:
+                if suite == "main" and not box.alive() and check not in WARNING:
                     box.start()
                 check(box)
                 print(f"PASS  {name}  ({time.time() - began:.0f} s)", flush=True)
+            except Skip as e:
+                print(f"SKIP  {name}: {e}", flush=True)
             except Fail as e:
                 (warnings if check in WARNING else failed).append(name)
                 print(f"{'WARN' if check in WARNING else 'FAIL'}  {name}: {e}", flush=True)
@@ -510,12 +749,7 @@ def main():
             print("--- last lines of the app log ---")
             print("\n".join(box.log.read_text(errors="replace").splitlines()[-25:]) if box.log.exists() else "(none)")
         box.cleanup()
-
-    print(f"\nwarnings: {', '.join(warnings) or 'none'}")
-    if failed:
-        print(f"RESULT: FAIL ({', '.join(failed)})")
-        return 1
-    print("RESULT: PASS" + (" (partial run)" if only or args.no_previous else ""))
+    (bin_dir.parent / f"check-{suite}.json").write_text(json.dumps({"failed": failed, "warnings": warnings}))
     return 0
 
 

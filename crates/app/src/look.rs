@@ -4,7 +4,7 @@
 use crate::app::App;
 use crate::terminal::TermView;
 use adw::prelude::*;
-use cmux_linux_core::ghostty::{self, Rgb, TerminalLook};
+use cldux_core::ghostty::{self, Rgb, TerminalLook};
 use gtk::{gdk, gio, glib};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -18,11 +18,11 @@ const XTERM: [Rgb; 16] = [
 
 pub fn theme_dirs() -> Vec<PathBuf> {
     let mut d = vec![ghostty::config_path().parent().map(|p| p.join("themes")).unwrap_or_default()];
-    d.push(PathBuf::from("/usr/share/cmux-linux/themes"));
+    d.push(PathBuf::from("/usr/share/cldux/themes"));
     if let Ok(exe) = std::env::current_exe()
         && let Some(prefix) = exe.parent().and_then(|p| p.parent())
     {
-        d.push(prefix.join("share/cmux-linux/themes"));
+        d.push(prefix.join("share/cldux/themes"));
     }
     d.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../resources/ghostty-themes")));
     d
@@ -47,7 +47,7 @@ impl App {
     pub fn reload_look(self: &Rc<Self>) {
         let look = load();
         for w in &look.warnings {
-            eprintln!("cmux-linux: ghostty config: {w}");
+            eprintln!("cldux: ghostty config: {w}");
         }
         let fg = look.foreground.unwrap_or((0xff, 0xff, 0xff));
         let bg = look.background.unwrap_or((0, 0, 0));
@@ -56,11 +56,11 @@ impl App {
         // session defaults follow the theme (the server seeds them from the
         // frontend's Ghostty config the same way).
         if let Err(e) = self.server.call("set-default-colors", serde_json::json!({"fg": format!("#{}", hex(fg)), "bg": format!("#{}", hex(bg))})) {
-            eprintln!("cmux-linux: set-default-colors: {e}");
+            eprintln!("cldux: set-default-colors: {e}");
         }
         // Padding is CSS on the VTE node.
         let css = format!(
-            ".cmux-terminal vte-terminal {{ padding: {}px {}px; }}",
+            ".cldux-terminal vte-terminal {{ padding: {}px {}px; }}",
             look.padding_y.unwrap_or(2),
             look.padding_x.unwrap_or(2)
         );

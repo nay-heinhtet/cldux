@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stand-in coding agent for `cmux chief dispatch`: takes the task as its last
+# Stand-in coding agent for `cldux chief dispatch`: takes the task as its last
 # argument and reports a working turn through the agent hooks like Claude Code.
 task=$(eval echo \${$#})
 sid=$(cat /proc/sys/kernel/random/uuid)

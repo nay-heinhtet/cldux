@@ -11,7 +11,7 @@ pub mod restore;
 pub mod backup;
 pub mod settings;
 pub mod update;
-pub mod account;
+pub mod carry;
 pub mod wsmeta;
 pub mod docview;
 pub mod shortcuts;

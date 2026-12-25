@@ -3,8 +3,8 @@
 # window state after it: extras-check.sh <session> <out.txt>
 set -u
 s="$1"; out="$2"; d="$(dirname "$0")"
-log="${XDG_RUNTIME_DIR:-/tmp}/cmux-linux-$s.log"
-cli="$d/../dist/cmux --session $s"
+log="${XDG_RUNTIME_DIR:-/tmp}/cldux-$s.log"
+cli="$d/../dist/cldux --session $s"
 : >"$out"
 mark=$(wc -l <"$log")
 act() { "$d/ctl.sh" "$s" test-action "$*"; sleep "${PAUSE:-0.8}"; }
@@ -12,7 +12,7 @@ step() {
   echo "### $*" >>"$out"
   act action "$@"
   act ui-state
-  tail -n +"$((mark + 1))" "$log" | grep -E 'cmux-linux: (action|ui-state)' >>"$out"
+  tail -n +"$((mark + 1))" "$log" | grep -E 'cldux: (action|ui-state)' >>"$out"
   mark=$(wc -l <"$log")
   $cli tree 2>/dev/null | sed -n '/^workspace:[0-9]*  extras/,/^workspace/p' | grep -v '^workspace:[0-9]*  [^e]' | sed 's/^/    tree: /' >>"$out"
 }

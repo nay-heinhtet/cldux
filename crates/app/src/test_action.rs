@@ -57,7 +57,7 @@ impl App {
                 }
             }
             "focus-surface" => {
-                // From `cmux focus-pane`/`select-tab`: show and focus a surface.
+                // From `cldux focus-pane`/`select-tab`: show and focus a surface.
                 if let Ok(s) = arg.parse::<u64>() {
                     self.open_notification_target(&s.to_string());
                 }
@@ -70,7 +70,7 @@ impl App {
                 self.import_browser_cookies(&win, &q, domains);
             }
             "canvas-reload" => {
-                // `cmux canvas` edited the shared layout.
+                // `cldux canvas` edited the shared layout.
                 self.sync_canvas();
                 self.rerender();
             }
@@ -152,7 +152,7 @@ impl App {
                         .unwrap_or(0);
                     *self.last_shortcut.borrow_mut() = None;
                     let handled = self.dispatch_key(&win, k, code, m);
-                    eprintln!("cmux-linux: key {arg} -> {}", if handled { self.last_shortcut.borrow().clone().unwrap_or_default() } else { "(not handled)".into() });
+                    eprintln!("cldux: key {arg} -> {}", if handled { self.last_shortcut.borrow().clone().unwrap_or_default() } else { "(not handled)".into() });
                 }
             }
             "type" => {
@@ -164,7 +164,7 @@ impl App {
                 let titles: Vec<String> = self.windows.borrow().iter().map(|w| w.window.title().map(|t| t.to_string()).unwrap_or_default()).collect();
                 let dark = adw::StyleManager::default().is_dark();
                 eprintln!(
-                    "cmux-linux: settings-state titles={titles:?} dark={dark} close_hidden={} search={} quit={} tr(New Tab)={}",
+                    "cldux: settings-state titles={titles:?} dark={dark} close_hidden={} search={} quit={} tr(New Tab)={}",
                     self.cfg().bool("app.hideTabCloseButton"),
                     crate::cef_host::normalize_url("hello world"),
                     self.cfg().str("app.confirmQuit"),
@@ -176,7 +176,7 @@ impl App {
                 let name = it.next().unwrap_or("").to_string();
                 let n = it.next().and_then(|x| x.parse().ok()).unwrap_or(1);
                 let ok = self.run_action(&win, &name, n);
-                eprintln!("cmux-linux: action {name} {n} -> {}", if ok { "ran" } else { "not handled" });
+                eprintln!("cldux: action {name} {n} -> {}", if ok { "ran" } else { "not handled" });
             }
             "ui-state" => {
                 let wins = self.windows.borrow();
@@ -191,7 +191,7 @@ impl App {
                     .map(|f| f.size() as f64 / gtk::pango::SCALE as f64)
                     .unwrap_or(0.0);
                 eprintln!(
-                    "cmux-linux: ui-state windows={} visible={} fullscreen={} sidebar={} ws={name:?} order={order:?} pane={:?} surface={:?} font_pt={font:.1} focus={:?}",
+                    "cldux: ui-state windows={} visible={} fullscreen={} sidebar={} ws={name:?} order={order:?} pane={:?} surface={:?} font_pt={font:.1} focus={:?}",
                     wins.len(),
                     wins.iter().filter(|x| x.window.is_visible()).count(),
                     w.window.is_fullscreen(),
@@ -209,7 +209,7 @@ impl App {
                 let key = win.visible.borrow().get(i).cloned();
                 if let Some(k) = key {
                     if name.starts_with("m-") { self.wsmeta_action(&win, &k, &name) } else { self.row_action(&win, &k, &name) }
-                    eprintln!("cmux-linux: row {i} {name}");
+                    eprintln!("cldux: row {i} {name}");
                 }
             }
             "toggle-group" => self.toggle_group(arg),
@@ -241,11 +241,11 @@ impl App {
                     Some(f) => f(self, &win, 1),
                     None => crate::viewers::diff_command(arg),
                 }
-                eprintln!("cmux-linux: diff line {}", crate::viewers::diff_line());
+                eprintln!("cldux: diff line {}", crate::viewers::diff_line());
             }
             "md-zoom" => {
                 crate::viewers::markdown_zoom(arg.parse().unwrap_or(0));
-                eprintln!("cmux-linux: markdown zoom {}", crate::viewers::markdown_zoom_level());
+                eprintln!("cldux: markdown zoom {}", crate::viewers::markdown_zoom_level());
             }
             "math-pane" => self.open_math_pane(&win, Some(arg)),
             "text-box" => self.show_text_box(&win),
@@ -262,7 +262,7 @@ impl App {
             "request-quit" => self.request_quit(),
             // The checks ask this to learn that the app is up.
             "ready" => {}
-            _ => eprintln!("cmux-linux: unknown test action {name}"),
+            _ => eprintln!("cldux: unknown test action {name}"),
         }
     }
 }

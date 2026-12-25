@@ -1,6 +1,8 @@
-# cmux-linux report
+# Cldux report
 
-cmux-linux is a native Linux port of the cmux Mac app (Mac sources at cmux commit `dd0ff4a4`, version 0.65.2). It is a GTK 4 + libadwaita client of the unchanged `cmux-tui` server, with VTE terminals and a CEF browser. Every line of `PARITY.md` is marked:
+Renamed from cmux-linux. Where a note says "Mac", `cmux` means the Mac app. The cmux.com sign-in and Account settings have since been removed.
+
+cldux is a native Linux port of the cmux Mac app (Mac sources at cmux commit `dd0ff4a4`, version 0.65.2). It is a GTK 4 + libadwaita client of the unchanged `cmux-tui` server, with VTE terminals and a CEF browser. Every line of `PARITY.md` is marked:
 
 | Status | Count |
 |---|---|
@@ -53,7 +55,7 @@ Notes on feature 24:
 
 | Extra | Status | Difference |
 |---|---|---|
-| E2 Show/Hide All Windows hotkey | differs | Wayland apps can't register global hotkeys. Bind `cmux app toggle-windows` in the desktop's shortcut settings. |
+| E2 Show/Hide All Windows hotkey | differs | Wayland apps can't register global hotkeys. Bind `cldux app toggle-windows` in the desktop's shortcut settings. |
 | E5 Tray icon | differs | A StatusNotifierItem with the unread count; right click opens the notification list in the window rather than a dropdown. |
 | E9 Restore previous launch | differs | The app always restores at launch, so there is no separate action. |
 | E43 Jump to last prompt | differs | No prompt marks reach the app, so it finds the last prompt-looking line. |
@@ -66,7 +68,7 @@ Notes on feature 24:
 | E79 Slow server at boot | works | Fixed a bug that erased saved layouts when the server started late after a reboot. Tested with a server that starts 25 s late after a simulated reboot: both workspaces and their history came back. |
 | E80 Image paste, any image type | works | Ctrl+Shift+V now takes JPEG and other types, not only PNG. Not tested live (no `wl-copy` to put a JPEG on the clipboard). Claude Code's own Ctrl+V needs `wl-clipboard` installed. |
 | E81 New tab in an empty workspace | works | Fixed: Ctrl+Shift+T did nothing in workspaces whose terminals died, because the app sent it to a dead pane. Now it opens a terminal, and empty workspaces show an Open Terminal button. Tested with real keys after killing a session's terminals. |
-| E82 Disk backups | works | Every 5 minutes cmux copies layouts and terminal history to `~/.local/state/cmux-linux/backups/<session>/<UTC time>/`, synced to disk and renamed into place so a power cut cannot leave a half-written backup. Keeps the newest 12 plus one per day for 7 days. If the saved state comes back empty after a crash, cmux takes the layouts from the newest backup. Tested: wiped the saved state and killed the server and terminals, relaunch rebuilt the workspace from the backup. |
+| E82 Disk backups | works | Every 5 minutes cmux copies layouts and terminal history to `~/.local/state/cldux/backups/<session>/<UTC time>/`, synced to disk and renamed into place so a power cut cannot leave a half-written backup. Keeps the newest 12 plus one per day for 7 days. If the saved state comes back empty after a crash, cmux takes the layouts from the newest backup. Tested: wiped the saved state and killed the server and terminals, relaunch rebuilt the workspace from the backup. |
 | E78 Pane drag and drop | differs | Drag a tab onto a pane's edge to split, or onto its center to join as tabs. Tested with real pointer input. Plain Ctrl+V paste was dropped. |
 | E56 Machines sidebar | blocked | Needs a cmux account and plan. |
 | E70 iOS Simulator | blocked | macOS only. |
@@ -87,8 +89,8 @@ Notes on feature 24:
 
 ## Changes outside the repo
 
-- **Status line in `~/.claude/settings.json`.** A `statusLine` entry now runs `~/.local/bin/cmux-usage-statusline`, which writes usage to `~/.local/state/cmux-linux/usage.json`. It was added at your request, for pacing the run.
-- **Test files under `~/.local/share/cmux-linux-test`.** They hold the test sshd. Nothing in `~/.ssh` or `~/.config` was written.
+- **Status line in `~/.claude/settings.json`.** A `statusLine` entry now runs `~/.local/bin/cmux-usage-statusline`, which writes usage to `~/.local/state/cldux/usage.json`. It was added at your request, for pacing the run.
+- **Test files under `~/.local/share/cldux-test`.** They hold the test sshd. Nothing in `~/.ssh` or `~/.config` was written.
 - **Test KWin on a private bus.** Earlier runs started the headless test KWin on your desktop's D-Bus. When it exited it deactivated KWin's global shortcuts (Alt+Tab stopped until you logged in again). Tests now run it under `dbus-run-session`. On the 2026-11-30 run, your desktop's shortcuts stayed active throughout.
 - **Not done: Docs logging and the artifact index.** Your CLAUDE.md asks for the learning log and artifact index in Claude Docs. They were skipped, because this run was told not to use connected accounts.
 - **Not touched: pid 71688.** It wasn't started by this run, and it had exited on its own by the end. All test servers and helpers (headless KWin, test sshd on port 2222, local sites on 3000 and 8765) were stopped. The first cleanup missed 52 terminal processes that cmux-tui keeps alive after its server stops (for session restore), in test-3, test-5, test-6 and test-7; they were stopped later. Your `main` session was never stopped.
@@ -97,10 +99,10 @@ Notes on feature 24:
 
 ```sh
 # development build
-cd ~/src/cmux-linux
+cd ~/src/cldux
 cargo build --release --offline
-target/release/cmux-linux                     # the main session
-target/release/cmux-linux --session test-1    # a separate session
+target/release/cldux                     # the main session
+target/release/cldux --session test-1    # a separate session
 target/release/cmux --help                    # the CLI
 
 # tests
@@ -111,8 +113,8 @@ cd packaging/arch && makepkg -si
 ```
 
 **Packaging status: installed.**
-- **Built:** `makepkg -fd` built `packaging/arch/cmux-linux-0.65.2-1-x86_64.pkg.tar.zst`, and all tests passed.
-- **Installed:** the run had no sudo, so you ran `sudo pacman -U` on that file. `/usr/bin/cmux-linux` starts the app with its bundled server, and `/usr/bin/cmux` is the CLI. The interim `~/.local` copy was removed.
+- **Built:** `makepkg -fd` built `packaging/arch/cldux-0.65.2-1-x86_64.pkg.tar.zst`, and all tests passed.
+- **Installed:** the run had no sudo, so you ran `sudo pacman -U` on that file. `/usr/bin/cldux` starts the app with its bundled server, and `/usr/bin/cmux` is the CLI. The interim `~/.local` copy was removed.
 - **Note:** `makepkg -s` asks pacman for `cargo`, but cargo comes from rustup here. Use `makepkg -sid` or install the `rust` package.
 - **Disk:** /home filled up during packaging. `cargo clean` later freed 9.9 GB; rebuilding needs no download, because CEF lives in `~/src/cef-cache`.
 
@@ -121,9 +123,9 @@ cd packaging/arch && makepkg -si
 ```sh
 # 1. Update the cmux checkout and rebuild the pinned server.
 cd ~/src/cmux && git pull && (cd cmux-tui && cargo build --release)
-# 2. Move the pin in ~/src/cmux-linux/Cargo.toml (comment) and
+# 2. Move the pin in ~/src/cmux-linux-public/Cargo.toml (comment) and
 #    BASE_VERSION in crates/core/src/update.rs, then rebuild and test.
-cd ~/src/cmux-linux && cargo build --release --offline && cargo test --offline
+cd ~/src/cldux && cargo build --release --offline && cargo test --offline
 # 3. Refresh the generated tables from the Mac sources.
 python3 scripts/gen-shortcuts.py && python3 scripts/gen-i18n.py
 # 4. Rebuild the package.

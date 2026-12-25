@@ -1,15 +1,15 @@
 [package]
-name = "cmux-linux"
+name = "cldux-app"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "cmux-linux"
+name = "cldux-app"
 path = "src/main.rs"
 
 [dependencies]
-cmux-linux-core = { path = "../core" }
+cldux-core = { path = "../core" }
 cmux-sdk.workspace = true
 serde.workspace = true
 serde_json.workspace = true

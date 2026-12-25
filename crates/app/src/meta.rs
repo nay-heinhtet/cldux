@@ -3,7 +3,7 @@
 //! Runs off the GTK thread on its own server connection, once a second.
 
 use cmux::raw::{Client, ClientConfig};
-use cmux_linux_core::sidebar::{self, PullRequest, TermInfo, WorkspaceMeta};
+use cldux_core::sidebar::{self, PullRequest, TermInfo, WorkspaceMeta};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -38,9 +38,9 @@ pub struct Note {
 
 pub fn spawn(socket: PathBuf, session: String, targets: Targets, tx: async_channel::Sender<MetaUpdate>) {
     std::thread::Builder::new()
-        .name("cmux-meta".into())
+        .name("cldux-meta".into())
         .spawn(move || {
-            let home = cmux_linux_core::state::home().to_string_lossy().to_string();
+            let home = cldux_core::state::home().to_string_lossy().to_string();
             let mut client: Option<Client> = None;
             let mut prs: HashMap<(PathBuf, String), (Instant, Option<PullRequest>)> = HashMap::new();
             let mut last: Option<(HashMap<String, WorkspaceMeta>, HashMap<u64, String>, Vec<Note>)> = None;
@@ -55,7 +55,7 @@ pub fn spawn(socket: PathBuf, session: String, targets: Targets, tx: async_chann
                         Ok(mut update) => {
                             match read_notifications(&session) {
                                 Ok(n) => update.notifications = n,
-                                Err(e) => eprintln!("cmux-linux: notification list: {e}"),
+                                Err(e) => eprintln!("cldux: notification list: {e}"),
                             }
                             let key = (update.workspaces.clone(), update.agents.clone(), update.notifications.clone());
                             if last.as_ref() != Some(&key) {

@@ -49,7 +49,7 @@ pub fn parse_release(json: &serde_json::Value) -> Option<Release> {
 pub fn fetch_latest(repo: &str) -> Result<Release, String> {
     let url = format!("https://api.github.com/repos/{repo}/releases/latest");
     let out = std::process::Command::new("curl")
-        .args(["-fsSL", "--max-time", "15", "-H", "Accept: application/vnd.github+json", "-A", "cmux-linux", &url])
+        .args(["-fsSL", "--max-time", "15", "-H", "Accept: application/vnd.github+json", "-A", "cldux", &url])
         .output()
         .map_err(|e| format!("curl: {e}"))?;
     if !out.status.success() {
@@ -75,7 +75,7 @@ mod tests {
     #[test]
     fn parses_releases() {
         let v = serde_json::json!({"tag_name": "v0.66.0", "html_url": "https://github.com/x/y/releases/tag/v0.66.0",
-            "assets": [{"name": "cmux-macos.dmg", "browser_download_url": "a"}, {"name": "cmux-linux-x86_64.pkg.tar.zst", "browser_download_url": "b"}]});
+            "assets": [{"name": "cmux-macos.dmg", "browser_download_url": "a"}, {"name": "cldux-x86_64.pkg.tar.zst", "browser_download_url": "b"}]});
         let r = parse_release(&v).unwrap();
         assert_eq!(r.tag, "v0.66.0");
         assert_eq!(r.linux_asset.as_deref(), Some("b"));

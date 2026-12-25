@@ -81,7 +81,7 @@ impl App {
         switcher.set_stack(Some(&stack));
         switcher.set_policy(adw::ViewSwitcherPolicy::Narrow);
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        root.add_css_class("cmux-right-sidebar");
+        root.add_css_class("cldux-right-sidebar");
         root.append(&switcher);
         root.append(&stack);
         stack.set_vexpand(true);
@@ -118,7 +118,7 @@ impl App {
         let machines = adw::StatusPage::new();
         machines.set_icon_name(Some("network-server-symbolic"));
         machines.set_title(&tr("Machines"));
-        machines.set_description(Some(&tr("Cloud machines need a signed-in cmux account and plan (Settings > Account).")));
+        machines.set_description(Some(&tr("Cloud machines are not available on Linux.")));
         stack.add_titled_with_icon(&machines, Some("machines"), &tr("Machines"), "network-server-symbolic");
         win.right.set_sidebar(Some(&root));
 
@@ -288,14 +288,14 @@ impl App {
         while let Some(c) = p.sessions.first_child() {
             p.sessions.remove(&c);
         }
-        let mut ts = cmux_linux_core::transcripts::list(&cmux_linux_core::transcripts::roots());
+        let mut ts = cldux_core::transcripts::list(&cldux_core::transcripts::roots());
         ts.sort_by(|a, b| b.modified.cmp(&a.modified));
         for t in ts.into_iter().take(200) {
             let text = std::fs::read_to_string(&t.path).unwrap_or_default();
             let (mut first, mut cwd) = (String::new(), String::new());
             for l in text.lines().take(200) {
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(l) else { continue };
-                let (role, body, c) = cmux_linux_core::transcripts::line_text(&v);
+                let (role, body, c) = cldux_core::transcripts::line_text(&v);
                 if cwd.is_empty()
                     && let Some(c) = c
                 {
@@ -536,7 +536,7 @@ impl App {
             while let Ok(line) = rx.recv().await {
                 let Some(label) = lw.upgrade() else { break };
                 if let Some(msg) = line.strip_prefix('!') {
-                    label.set_text(&format!("{msg}\n\n{}", tr("Configure one with sidebar.plugin in cmux-tui.json or cmux sidebar plugin install.")));
+                    label.set_text(&format!("{msg}\n\n{}", tr("Configure one with sidebar.plugin in cmux-tui.json or cldux sidebar plugin install.")));
                     continue;
                 }
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };

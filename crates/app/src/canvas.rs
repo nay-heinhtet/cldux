@@ -1,12 +1,12 @@
 //! Canvas layout view (Mac `WorkspaceCanvasHostView`): the workspace's panes
 //! float at free frames on a scrollable canvas. Drag a pane by its handle,
 //! resize it from the corner grip. Frames are saved in the shared `canvas`
-//! projection, so they survive restarts and `cmux canvas` can edit them.
+//! projection, so they survive restarts and `cldux canvas` can edit them.
 
 use crate::app::App;
 use crate::layout::{BuildCtx, WorkspaceView};
-use cmux_linux_core::canvas::{CanvasState, Frame};
-use cmux_linux_core::model::Screen;
+use cldux_core::canvas::{CanvasState, Frame};
+use cldux_core::model::Screen;
 use gtk::prelude::*;
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -17,7 +17,7 @@ const SUBJECT: &str = "canvas";
 
 impl App {
     pub fn sync_canvas(&self) {
-        let v = self.server.call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT})).ok();
+        let v = self.server.call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT})).ok();
         let map: HashMap<String, CanvasState> = v
             .as_ref()
             .and_then(|v| v.get("projection"))
@@ -34,13 +34,13 @@ impl App {
     /// merged over what other clients wrote).
     pub fn canvas_update(&self, key: &str, f: impl Fn(&mut CanvasState)) {
         for attempt in 0..5 {
-            let cur = self.server.call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT})).ok();
+            let cur = self.server.call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT})).ok();
             let rev = cur.as_ref().and_then(|c| c.get("projection_revision")).and_then(Value::as_u64).unwrap_or(0);
             let mut map: HashMap<String, CanvasState> =
                 cur.as_ref().and_then(|c| c.get("projection")).and_then(|p| serde_json::from_value(p.clone()).ok()).unwrap_or_default();
             f(map.entry(key.to_string()).or_default());
-            let mut req = json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
-                "projection": map, "origin": "cmux-linux", "mutation_id": format!("canvas-{}-{rev}-{attempt}", std::process::id())});
+            let mut req = json!({"frontend": "cldux", "scope": "shared", "subject_key": SUBJECT, "schema_version": 1,
+                "projection": map, "origin": "cldux", "mutation_id": format!("canvas-{}-{rev}-{attempt}", std::process::id())});
             if rev > 0 {
                 req["expected_projection_revision"] = json!(rev);
             }
@@ -49,7 +49,7 @@ impl App {
                 return;
             }
         }
-        eprintln!("cmux-linux: could not save canvas layout for {key}");
+        eprintln!("cldux: could not save canvas layout for {key}");
     }
 
     pub fn toggle_canvas(self: &Rc<Self>, key: &str) {
@@ -204,7 +204,7 @@ pub fn build(view: &Rc<WorkspaceView>, screen: &Screen, state: &CanvasState, ctx
             let (it, st) = (item.clone(), start.clone());
             drag.connect_drag_update(move |_, dx, dy| {
                 let (w, h) = st.get();
-                it.set_size_request(((w as f64 + dx) as i32).max(cmux_linux_core::canvas::MIN_W as i32), ((h as f64 + dy) as i32).max(cmux_linux_core::canvas::MIN_H as i32));
+                it.set_size_request(((w as f64 + dx) as i32).max(cldux_core::canvas::MIN_W as i32), ((h as f64 + dy) as i32).max(cldux_core::canvas::MIN_H as i32));
             });
             let (fx, it) = (fixed.clone(), item.clone());
             let app = Rc::downgrade(ctx.app);

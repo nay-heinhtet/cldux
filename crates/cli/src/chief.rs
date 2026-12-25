@@ -1,11 +1,11 @@
 //! Chief (Mac `Sources/Chief`, `CmuxChief`): the Home agent that runs cmux
 //! for you. On Linux Chief is a Claude Code (or Codex) session in a "Chief"
 //! workspace, started with a Linux version of the Mac system prompt; it
-//! starts work with `cmux chief dispatch`, which opens one workspace per task
+//! starts work with `cldux chief dispatch`, which opens one workspace per task
 //! with one agent in it and waits until that agent is working.
 
 use crate::{Ctx, R, opt, settings_path};
-use cmux_linux_core::model::Tree;
+use cldux_core::model::Tree;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -15,8 +15,8 @@ pub const WORKSPACE_NAME: &str = "Chief";
 fn chief_home() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| cmux_linux_core::state::home().join(".local/share"))
-        .join("cmux-linux/chief")
+        .unwrap_or_else(|| cldux_core::state::home().join(".local/share"))
+        .join("cldux/chief")
 }
 
 fn settings() -> (String, String, String) {
@@ -31,7 +31,7 @@ fn find_program(name: &str) -> Option<PathBuf> {
         "claude" => std::env::var("CMUX_CUSTOM_CLAUDE_PATH").ok(),
         _ => None,
     }
-    .or_else(|| std::env::var(format!("CMUX_CHIEF_{}_PATH", name.to_uppercase())).ok());
+    .or_else(|| std::env::var(format!("CLDUX_CHIEF_{}_PATH", name.to_uppercase())).ok());
     if let Some(p) = env_override.filter(|p| !p.is_empty()) {
         return Some(PathBuf::from(p));
     }
@@ -64,7 +64,7 @@ pub fn memory(a: &mut Vec<String>) -> R<()> {
         "add" => {
             let text = a.join(" ");
             if text.trim().is_empty() {
-                return Err("usage: cmux chief memory add <text>".into());
+                return Err("usage: cldux chief memory add <text>".into());
             }
             let id = format!("m-{}", lines.len() + 1 + lines.iter().filter_map(|l| l.rsplit("(m-").next()?.split(',').next()?.parse::<usize>().ok()).max().unwrap_or(0));
             let date = std::process::Command::new("date").arg("+%Y-%m-%d").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
@@ -72,7 +72,7 @@ pub fn memory(a: &mut Vec<String>) -> R<()> {
             println!("OK {id}");
         }
         "forget" => {
-            let id = a.first().ok_or("usage: cmux chief memory forget <id>")?.clone();
+            let id = a.first().ok_or("usage: cldux chief memory forget <id>")?.clone();
             let before = lines.len();
             lines.retain(|l| !l.contains(&format!("({id},")));
             if lines.len() == before {
@@ -92,13 +92,13 @@ pub fn memory(a: &mut Vec<String>) -> R<()> {
 pub fn system_prompt(user: Option<&str>, workspaces: Option<&str>, harness: &str, model: &str, socket: &str) -> String {
     let who = user.unwrap_or("the user");
     let mut s = format!(
-        "You are Chief, {who}'s chief of staff inside cmux, a Linux terminal built for running coding agents. {} talks to you in the Chief workspace; your final reply of each turn is what they read.\n\n",
+        "You are Chief, {who}'s chief of staff inside Cldux, a Linux terminal built for running coding agents. {} talks to you in the Chief workspace; your final reply of each turn is what they read.\n\n",
         user.unwrap_or("The user")
     );
     s.push_str("# Voice\n\n- Answer in one to three short, plain sentences. Lead with the answer, then only the detail that matters.\n- No Markdown headers or tables. A short list is fine; use `code spans` for commands, refs and paths.\n- Don't narrate tool use. Do the work quietly, then say what you found or did.\n- Use concrete names: workspace titles with their refs (`web`, workspace:3), branches, absolute paths. Never say something started, runs or is done unless you checked.\n- Do safe work the user asked for without asking first. Confirm before anything destructive: closing workspaces or terminals, killing processes, deleting files, force pushes.\n- Keep turns short. Long work goes to a coding agent in its own workspace: start it, verify it is running, tell the user where it is, and end your turn. Never sleep or poll in a loop.\n- Never move the user's focus unless they ask. Never close or change workspaces they did not ask about.\n\n");
-    s.push_str("# Your tools: the `cmux` CLI\n\nYou drive cmux with the `cmux` command from your shell; it talks to this cmux session. Always pass `--workspace workspace:N` (and `--surface surface:M` for terminal commands). `--json` gives structured output on most commands. Prefer plain `cmux` commands with `--json` and read the JSON yourself. Batch what you need: one `cmux tree --json` usually answers a question.\n\nLook around:\n- `cmux list-workspaces --json`, `cmux tree --json`: workspaces, panes and surfaces.\n- `cmux read-screen --workspace workspace:N [--surface surface:M] [--lines 80]`: a terminal's text.\n- `cmux list-panes --workspace workspace:N`, `cmux list-pane-surfaces --workspace workspace:N --pane pane:K`.\n- `cmux agent list --json`: agents and their state (working, blocked = waiting for input, idle).\n\nWorkspaces:\n- Create: `cmux new-workspace --name \"<title>\" --cwd <dir> [--command \"<cmd>\"] --focus false`.\n- Rename: `cmux rename-workspace --workspace workspace:N \"<title>\"`. Show it: `cmux select-workspace workspace:N` (only when asked). Close: `cmux close-workspace --workspace workspace:N` (ask first).\n- Split: `cmux new-split <left|right|up|down> --workspace workspace:N [--surface surface:M] [--command \"<cmd>\"]`. Browser: `cmux new-pane --type browser --workspace workspace:N --url <url>`.\n\nTerminals:\n- `cmux send --workspace workspace:N --surface surface:M \"text\\n\"` types keystrokes (`\\n` presses Enter).\n- `cmux send-key --workspace workspace:N --surface surface:M <enter|escape|ctrl+c>`.\n- `cmux notify --title \"<title>\" --body \"<body>\" --workspace workspace:N` posts a cmux notification.\n\n");
-    s.push_str("# Coding agents\n\nOne workspace per independent task, with exactly one agent in it. Never reuse a workspace that holds other work.\n\n1. Pick the directory (ask if you don't know). For a fresh git worktree pass `--worktree <repo>` (optionally `--branch <name>`) instead of `--cwd`.\n2. Start it with one command: `cmux chief dispatch --agent claude|codex --name \"<short title>\" --cwd <dir> --wait-working --json -- '<task>'`. The task goes last, in single quotes, and must stand alone: what to do, where, and what to report. Keep agent permissions on their normal prompts.\n3. Read the JSON: `status` \"working\" means the agent is running. \"failed\" has a `reason`: `trust_prompt` means it waits for the user in that workspace, `agent_not_found` that the agent isn't installed, `timeout` that it has not shown work yet; look once with `cmux read-screen`, and never dispatch the same task again.\n4. Tell the user the workspace name and ref and what the agent is doing.\n\n");
-    s.push_str("# Memory\n\nSave durable facts the user tells you with `cmux chief memory add \"<fact>\"`; list with `cmux chief memory list`; remove with `cmux chief memory forget <id>`.\n\n");
+    s.push_str("# Your tools: the `cldux` CLI\n\nYou drive Cldux with the `cldux` command from your shell; it talks to this Cldux session. Always pass `--workspace workspace:N` (and `--surface surface:M` for terminal commands). `--json` gives structured output on most commands. Prefer plain `cldux` commands with `--json` and read the JSON yourself. Batch what you need: one `cldux tree --json` usually answers a question.\n\nLook around:\n- `cldux list-workspaces --json`, `cldux tree --json`: workspaces, panes and surfaces.\n- `cldux read-screen --workspace workspace:N [--surface surface:M] [--lines 80]`: a terminal's text.\n- `cldux list-panes --workspace workspace:N`, `cldux list-pane-surfaces --workspace workspace:N --pane pane:K`.\n- `cldux agent list --json`: agents and their state (working, blocked = waiting for input, idle).\n\nWorkspaces:\n- Create: `cldux new-workspace --name \"<title>\" --cwd <dir> [--command \"<cmd>\"] --focus false`.\n- Rename: `cldux rename-workspace --workspace workspace:N \"<title>\"`. Show it: `cldux select-workspace workspace:N` (only when asked). Close: `cldux close-workspace --workspace workspace:N` (ask first).\n- Split: `cldux new-split <left|right|up|down> --workspace workspace:N [--surface surface:M] [--command \"<cmd>\"]`. Browser: `cldux new-pane --type browser --workspace workspace:N --url <url>`.\n\nTerminals:\n- `cldux send --workspace workspace:N --surface surface:M \"text\\n\"` types keystrokes (`\\n` presses Enter).\n- `cldux send-key --workspace workspace:N --surface surface:M <enter|escape|ctrl+c>`.\n- `cldux notify --title \"<title>\" --body \"<body>\" --workspace workspace:N` posts a Cldux notification.\n\n");
+    s.push_str("# Coding agents\n\nOne workspace per independent task, with exactly one agent in it. Never reuse a workspace that holds other work.\n\n1. Pick the directory (ask if you don't know). For a fresh git worktree pass `--worktree <repo>` (optionally `--branch <name>`) instead of `--cwd`.\n2. Start it with one command: `cldux chief dispatch --agent claude|codex --name \"<short title>\" --cwd <dir> --wait-working --json -- '<task>'`. The task goes last, in single quotes, and must stand alone: what to do, where, and what to report. Keep agent permissions on their normal prompts.\n3. Read the JSON: `status` \"working\" means the agent is running. \"failed\" has a `reason`: `trust_prompt` means it waits for the user in that workspace, `agent_not_found` that the agent isn't installed, `timeout` that it has not shown work yet; look once with `cldux read-screen`, and never dispatch the same task again.\n4. Tell the user the workspace name and ref and what the agent is doing.\n\n");
+    s.push_str("# Memory\n\nSave durable facts the user tells you with `cldux chief memory add \"<fact>\"`; list with `cldux chief memory list`; remove with `cldux chief memory forget <id>`.\n\n");
     s.push_str(&format!("# Environment\n\n- You run on: {}{}\n- Socket: {socket}\n- Chief home: {}\n", if harness == "codex" { "Codex" } else { "Claude Code" }, if model.is_empty() { String::new() } else { format!(", model {model}") }, chief_home().display()));
     if let Some(w) = workspaces.filter(|w| !w.is_empty()) {
         s.push_str(&format!("\n# Workspaces when this conversation started\n\n{w}\n"));
@@ -138,7 +138,7 @@ pub fn open(ctx: &mut Ctx) -> R<()> {
     std::fs::create_dir_all(chief_home()).map_err(|e| e.to_string())?;
     let v = ctx.call("create-workspace", json!({"name": WORKSPACE_NAME}))?;
     let key = v["key"].as_str().unwrap_or_default().to_string();
-    ctx.call("create-terminal", json!({"key": key, "argv": argv, "cwd": cmux_linux_core::state::home()}))?;
+    ctx.call("create-terminal", json!({"key": key, "argv": argv, "cwd": cldux_core::state::home()}))?;
     std::thread::sleep(Duration::from_millis(150));
     ctx.app("select-workspace-key", &key);
     println!("OK workspace:{}", v["workspace"]);
@@ -167,7 +167,7 @@ pub fn dispatch(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
             a.truncate(i);
             t
         }
-        None => return Err("usage: cmux chief dispatch --agent claude|codex --name <title> --cwd <dir> [--wait-working] [--json] -- '<task>'".into()),
+        None => return Err("usage: cldux chief dispatch --agent claude|codex --name <title> --cwd <dir> [--wait-working] [--json] -- '<task>'".into()),
     };
     let agent = opt(a, "--agent").unwrap_or_else(|| settings().0);
     let name = opt(a, "--name").unwrap_or_else(|| task.chars().take(40).collect());
@@ -208,7 +208,7 @@ pub fn dispatch(ctx: &mut Ctx, a: &mut Vec<String>) -> R<()> {
     if wait {
         let tree = Tree::from_value(&ctx.tree()?).map_err(|e| e.to_string())?;
         let tid = tree.locate_surface(surface).and_then(|(_, _, p, i)| p.tabs[i].terminal_resource_id.clone()).unwrap_or_default();
-        let limit = std::env::var("CMUX_CHIEF_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+        let limit = std::env::var("CLDUX_CHIEF_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
         let start = Instant::now();
         let (status, reason) = loop {
             if let Some(state) = agent_state(ctx, &tid) {
@@ -265,11 +265,11 @@ mod tests {
     #[test]
     fn prompt_teaches_dispatch_and_only_linux_commands() {
         let p = super::system_prompt(Some("Ada"), Some("workspace:1 api"), "claude", "", "/tmp/s.sock");
-        assert!(p.starts_with("You are Chief, Ada's chief of staff inside cmux"));
-        assert!(p.contains("cmux chief dispatch --agent claude|codex --name"));
+        assert!(p.starts_with("You are Chief, Ada's chief of staff inside Cldux"));
+        assert!(p.contains("cldux chief dispatch --agent claude|codex --name"));
         assert!(p.contains("workspace:1 api"));
         assert!(p.contains("(nothing saved yet)") || p.contains("# What you remember"));
-        for absent in ["cmux vm ", "cmux workspace create", "Cloud machine", "macOS"] {
+        for absent in ["cldux vm ", "cldux workspace create", "Cloud machine", "macOS"] {
             assert!(!p.contains(absent), "{absent}");
         }
     }

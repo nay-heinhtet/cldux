@@ -4,13 +4,13 @@
 
 use crate::app::App;
 use crate::window::Win;
-use cmux_linux_core::cookies;
+use cldux_core::cookies;
 use std::rc::Rc;
 
 fn config_root() -> std::path::PathBuf {
-    std::env::var_os("CMUX_LINUX_BROWSER_CONFIG_ROOT")
+    std::env::var_os("CLDUX_BROWSER_CONFIG_ROOT")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| cmux_linux_core::state::home().join(".config"))
+        .unwrap_or_else(|| cldux_core::state::home().join(".config"))
 }
 
 impl App {
@@ -23,7 +23,7 @@ impl App {
             (bq.is_empty() || p.browser.to_lowercase().contains(&bq) || p.keyring_app.contains(&bq)) && pq.as_ref().is_none_or(|q| p.profile.to_lowercase() == *q)
         });
         let toast = |win: &Rc<Win>, msg: &str| {
-            eprintln!("cmux-linux: import: {msg}");
+            eprintln!("cldux: import: {msg}");
             win.toasts.add_toast(adw::Toast::new(msg));
         };
         let Some(profile) = pick.cloned() else {

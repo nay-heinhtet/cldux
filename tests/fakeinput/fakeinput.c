@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     wl_registry_add_listener(r, &rl, NULL);
     wl_display_roundtrip(dpy);
     if (!fi) { fprintf(stderr, "no fake input\n"); return 1; }
-    org_kde_kwin_fake_input_authenticate(fi, "cmux-linux tests", "drag and drop");
+    org_kde_kwin_fake_input_authenticate(fi, "cldux tests", "drag and drop");
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "move") && i + 2 < argc) {
             org_kde_kwin_fake_input_pointer_motion_absolute(fi, wl_fixed_from_double(atof(argv[i+1])), wl_fixed_from_double(atof(argv[i+2])));

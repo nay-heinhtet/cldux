@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn finds_project_file_upward() {
-        let d = std::env::temp_dir().join(format!("cmux-json-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("cldux-json-{}", std::process::id()));
         std::fs::create_dir_all(d.join("a/b/.cmux")).unwrap();
         std::fs::write(d.join("a/b/.cmux/cmux.json"), "{}").unwrap();
         std::fs::create_dir_all(d.join("a/b/c/d")).unwrap();

@@ -234,7 +234,7 @@ mod tests {
 
     #[test]
     fn reads_branches_including_worktrees_and_detached() {
-        let root = std::env::temp_dir().join(format!("cmux-git-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("cldux-git-{}", std::process::id()));
         let repo = root.join("repo");
         std::fs::create_dir_all(repo.join(".git")).unwrap();
         std::fs::create_dir_all(repo.join("sub/dir")).unwrap();

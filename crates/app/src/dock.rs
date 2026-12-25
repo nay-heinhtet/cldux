@@ -3,7 +3,7 @@
 
 use crate::app::{App, new_id};
 use crate::window::Win;
-use cmux_linux_core::model::{DOCK_WORKSPACE, Tab};
+use cldux_core::model::{DOCK_WORKSPACE, Tab};
 use serde_json::{Value, json};
 use std::rc::Rc;
 

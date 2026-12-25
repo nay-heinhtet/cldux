@@ -198,7 +198,7 @@ not json
 
     #[test]
     fn latest_transcript_prefers_the_project_then_anything() {
-        let root = std::env::temp_dir().join(format!("cmux-math-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("cldux-math-test-{}", std::process::id()));
         let a = root.join("-work-a");
         let b = root.join("-work-b");
         std::fs::create_dir_all(&a).unwrap();

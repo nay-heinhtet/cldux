@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn write_then_latest_round_trips_with_scrollback() {
-        let base = std::env::temp_dir().join(format!("cmux-backup-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("cldux-backup-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         let sb = base.join("sb");
         fs::create_dir_all(&sb).unwrap();
@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn latest_before_skips_newer_unreadable_and_empty() {
-        let base = std::env::temp_dir().join(format!("cmux-backup-before-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("cldux-backup-before-{}", std::process::id()));
         let scrollback = base.join("sb");
         fs::create_dir_all(&scrollback).unwrap();
         let root = base.join("root");

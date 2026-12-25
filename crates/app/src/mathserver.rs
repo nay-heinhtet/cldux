@@ -3,7 +3,7 @@
 //! action that opens it in a browser split.
 //!
 //! The page lives in `assets/math`. Browser splits already survive restarts,
-//! show in `cmux pane list` and accept `cmux browser` commands, so the pane
+//! show in `cldux pane list` and accept `cldux browser` commands, so the pane
 //! is a normal browser tab pointing at this server.
 //!
 //! Safety: the server binds 127.0.0.1 only, rejects other `Host` headers (DNS
@@ -13,7 +13,7 @@
 use crate::app::App;
 use crate::window::Win;
 use gtk::prelude::GtkWindowExt;
-use cmux_linux_core::{mathview, state};
+use cldux_core::{mathview, state};
 use include_dir::{Dir, include_dir};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -32,17 +32,17 @@ struct Server {
 
 static SERVER: OnceLock<Server> = OnceLock::new();
 
-/// Folders the pane may read: the home folder and `CMUX_LINUX_MATH_ROOTS` (colon-separated, default `/mnt/shared`).
+/// Folders the pane may read: the home folder and `CLDUX_MATH_ROOTS` (colon-separated, default `/mnt/shared`).
 fn roots() -> Vec<PathBuf> {
-    let extra = std::env::var("CMUX_LINUX_MATH_ROOTS").unwrap_or_else(|_| "/mnt/shared".into());
+    let extra = std::env::var("CLDUX_MATH_ROOTS").unwrap_or_else(|_| "/mnt/shared".into());
     let mut r = vec![state::home()];
     r.extend(extra.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
     r
 }
 
-/// Where Claude Code keeps chats; `CMUX_LINUX_MATH_PROJECTS` overrides it (used by tests).
+/// Where Claude Code keeps chats; `CLDUX_MATH_PROJECTS` overrides it (used by tests).
 fn projects_root() -> PathBuf {
-    std::env::var_os("CMUX_LINUX_MATH_PROJECTS").map(PathBuf::from).unwrap_or_else(|| state::home().join(".claude/projects"))
+    std::env::var_os("CLDUX_MATH_PROJECTS").map(PathBuf::from).unwrap_or_else(|| state::home().join(".claude/projects"))
 }
 
 /// The secret that every `/api` call must carry. Kept in a private file so a page restored
@@ -388,7 +388,7 @@ mod tests {
 
     #[test]
     fn read_new_lines_waits_for_a_complete_line() {
-        let p = std::env::temp_dir().join(format!("cmux-math-lines-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("cldux-math-lines-{}", std::process::id()));
         std::fs::write(&p, "one\ntwo\nthr").unwrap();
         assert_eq!(read_new_lines(&p, 0, 11).as_deref(), Some("one\ntwo\n"));
         assert_eq!(read_new_lines(&p, 8, 11), None);

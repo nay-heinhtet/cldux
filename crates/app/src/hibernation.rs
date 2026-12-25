@@ -1,5 +1,5 @@
 //! Wakes hibernated agents when their tab comes on screen (Mac: visiting a
-//! hibernated tab resumes it). Hibernation itself is `cmux agent hibernate`;
+//! hibernated tab resumes it). Hibernation itself is `cldux agent hibernate`;
 //! the records are the shared `hibernated` projection it writes.
 
 use crate::app::App;
@@ -11,7 +11,7 @@ impl App {
     pub fn sync_hibernation(&self) {
         let v = self
             .server
-            .call("get-frontend-projection", json!({"frontend": "cmux-linux", "scope": "shared", "subject_key": "hibernated"}))
+            .call("get-frontend-projection", json!({"frontend": "cldux", "scope": "shared", "subject_key": "hibernated"}))
             .ok();
         let set: HashSet<u64> = v
             .as_ref()
@@ -53,17 +53,17 @@ impl App {
         }
     }
 
-    /// Runs `cmux agent wake` (it verifies the resume and posts a
+    /// Runs `cldux agent wake` (it verifies the resume and posts a
     /// notification if the agent does not report back).
     pub fn wake_surface(&self, surface: u64) {
         self.run_cli(&["agent", "wake", &format!("surface:{surface}")]);
     }
 
-    /// Runs this session's `cmux` CLI (installed next to the app) in the
+    /// Runs this session's `cldux` CLI (installed next to the app) in the
     /// background.
     pub fn run_cli(&self, args: &[&str]) {
         let exe = std::path::PathBuf::from(crate::self_exe());
-        let cli = exe.parent().map(|d| d.join("cmux")).filter(|p| p.is_file()).unwrap_or_else(|| "cmux".into());
+        let cli = exe.parent().map(|d| d.join("cldux")).filter(|p| p.is_file()).unwrap_or_else(|| "cldux".into());
         let mut c = std::process::Command::new(cli);
         c.args(["--session", &self.server.session]).args(args).stdout(std::process::Stdio::null());
         match c.spawn() {
@@ -72,7 +72,7 @@ impl App {
                     let _ = child.wait();
                 });
             }
-            Err(e) => eprintln!("cmux-linux: cannot run cmux {args:?}: {e}"),
+            Err(e) => eprintln!("cldux: cannot run cldux {args:?}: {e}"),
         }
     }
 
@@ -92,7 +92,7 @@ pub struct Routine {
 
 impl Routine {
     pub fn from_settings(t: &toml::Table) -> Self {
-        let s = cmux_linux_core::settings::Settings(t.clone());
+        let s = cldux_core::settings::Settings(t.clone());
         Routine {
             enabled: s.bool("terminal.agentHibernation.enabled"),
             idle_seconds: s.int("terminal.agentHibernation.idleSeconds") as u64,
@@ -152,7 +152,7 @@ impl App {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
         for s in routine_picks(r, &agents, now) {
             let exe = std::path::PathBuf::from(crate::self_exe());
-            let cli = exe.parent().map(|d| d.join("cmux")).filter(|p| p.is_file()).unwrap_or_else(|| "cmux".into());
+            let cli = exe.parent().map(|d| d.join("cldux")).filter(|p| p.is_file()).unwrap_or_else(|| "cldux".into());
             if let Ok(mut child) = std::process::Command::new(cli).args(["--session", &self.server.session, "agent", "hibernate", &format!("surface:{s}")]).stdout(std::process::Stdio::null()).spawn() {
                 std::thread::spawn(move || {
                     let _ = child.wait();

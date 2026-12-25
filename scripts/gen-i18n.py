@@ -14,12 +14,14 @@ out = {}
 for key, v in cat.items():
     locs = v.get("localizations", {})
     en = locs.get("en", {}).get("stringUnit", {}).get("value") or key
-    if en not in used:
+    # The app says "Cldux" where the Mac catalog says "cmux".
+    ours = en if en in used else en.replace("cmux", "Cldux")
+    if ours not in used:
         continue
     for lang, l in locs.items():
         t = l.get("stringUnit", {}).get("value")
         if lang != "en" and t and t != en:
-            out.setdefault(lang, {}).setdefault(en, t)
+            out.setdefault(lang, {}).setdefault(ours, t if ours == en else t.replace("cmux", "Cldux"))
 d = os.path.join(root, "crates/app/i18n")
 for lang, m in out.items():
     json.dump(dict(sorted(m.items())), open(os.path.join(d, f"{lang}.json"), "w"), ensure_ascii=False, indent=0)

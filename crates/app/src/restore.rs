@@ -3,9 +3,9 @@
 
 use crate::app::App;
 use crate::window::Win;
-use cmux_linux_core::model::{Layout, SplitDir};
-use cmux_linux_core::{backup, windows};
-use cmux_linux_core::restore::{self, Chat, SavedLayout, SavedTab, Step};
+use cldux_core::model::{Layout, SplitDir};
+use cldux_core::{backup, windows};
+use cldux_core::restore::{self, Chat, SavedLayout, SavedTab, Step};
 use gtk::glib;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -45,7 +45,7 @@ struct Store {
 }
 
 pub fn scrollback_dir(session: &str) -> PathBuf {
-    cmux_linux_core::state::state_dir().join("scrollback").join(session)
+    cldux_core::state::state_dir().join("scrollback").join(session)
 }
 
 impl App {
@@ -135,7 +135,7 @@ impl App {
 
     /// The chat of each terminal: what the saved layouts remember, then the
     /// offers still waiting for their key, then what is running now.
-    fn known_chats(&self, tree: &cmux_linux_core::model::Tree) -> HashMap<String, Chat> {
+    fn known_chats(&self, tree: &cldux_core::model::Tree) -> HashMap<String, Chat> {
         let mut chats: HashMap<String, Chat> = self
             .layout_stores()
             .iter()
@@ -166,7 +166,7 @@ impl App {
     pub fn request_newest_backup(self: &Rc<Self>, win: &Win) {
         let root = backup::root(&self.server.session);
         let Some((dir, snap)) = backup::latest_before(&root, Some(&self.started)) else {
-            return self.ask(win, "Use Newest Backup", "There is no backup from before cmux started. Nothing was changed.", &[("ok", "OK", false)], |_| {});
+            return self.ask(win, "Use Newest Backup", "There is no backup from before Cldux started. Nothing was changed.", &[("ok", "OK", false)], |_| {});
         };
         let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let body = format!(
@@ -201,7 +201,7 @@ impl App {
                 let idle: Vec<String> = ws.all_tabs().filter_map(|(_, t)| t.terminal_id.clone()).collect();
                 layouts.borrow_mut().insert(key.clone(), want.clone());
                 if let Err(e) = self.rebuild(&key, want) {
-                    eprintln!("cmux-linux: rebuilding workspace {key}: {e}");
+                    eprintln!("cldux: rebuilding workspace {key}: {e}");
                     continue;
                 }
                 for id in idle {
@@ -211,7 +211,7 @@ impl App {
             }
         }
         self.refresh_now();
-        eprintln!("cmux-linux: used backup {}: {used} workspaces replaced, {busy} busy and left alone", dir.display());
+        eprintln!("cldux: used backup {}: {used} workspaces replaced, {busy} busy and left alone", dir.display());
     }
 
     /// Every 5 minutes (or now, with `now`), copies layouts and scrollback to
@@ -236,7 +236,7 @@ impl App {
         LAST.set(Some(std::time::Instant::now()));
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         if let Err(e) = backup::write(&backup::root(&self.server.session), &backup::stamp(now), &snap, scrollback) {
-            eprintln!("cmux-linux: backup: {e}");
+            eprintln!("cldux: backup: {e}");
         }
     }
 
@@ -248,7 +248,7 @@ impl App {
         let added = windows::fill(proj, b);
         if added > 0 {
             backup::restore_scrollback(&dir, &scrollback_dir(&self.server.session));
-            eprintln!("cmux-linux: took {added} layouts from backup {}", dir.display());
+            eprintln!("cldux: took {added} layouts from backup {}", dir.display());
         }
     }
 
@@ -260,7 +260,7 @@ impl App {
             && layouts.keys().any(|k| !loaded.iter().any(|(_, p)| p.layouts.contains_key(k)))
         {
             backup::restore_scrollback(dir, &scrollback_dir(&self.server.session));
-            eprintln!("cmux-linux: took layouts from backup {}", dir.display());
+            eprintln!("cldux: took layouts from backup {}", dir.display());
         }
         layouts
     }
@@ -273,13 +273,13 @@ impl App {
         let mut start = total.saturating_sub(SCROLLBACK_ROWS);
         while start < total {
             let page = self.server.call("read-scrollback", json!({"surface": surface, "start": start, "count": 1000})).ok()?;
-            let rows: Vec<cmux_linux_core::render::Row> =
+            let rows: Vec<cldux_core::render::Row> =
                 serde_json::from_value(page.get("rows").cloned().unwrap_or_default()).unwrap_or_default();
             if rows.is_empty() {
                 break;
             }
             start += rows.len() as u64;
-            out.extend(cmux_linux_core::render::rows_to_ansi(&rows));
+            out.extend(cldux_core::render::rows_to_ansi(&rows));
         }
         let screen = self.server.call("read-screen", json!({"surface": surface})).ok()?;
         let text = screen.get("text").and_then(Value::as_str).unwrap_or_default();
@@ -303,7 +303,7 @@ impl App {
         }
         for (key, saved) in jobs {
             if let Err(e) = self.rebuild(&key, &saved) {
-                eprintln!("cmux-linux: rebuilding workspace {key}: {e}");
+                eprintln!("cldux: rebuilding workspace {key}: {e}");
             }
         }
         if !self.windows.borrow().is_empty() {
@@ -397,7 +397,7 @@ impl App {
         if let Some(z) = saved.zoomed.and_then(|z| map.get(&z)) {
             let _ = self.server.call("zoom-pane", json!({"pane": z, "mode": "on"}));
         }
-        eprintln!("cmux-linux: rebuilt workspace {key} ({} panes)", map.len());
+        eprintln!("cldux: rebuilt workspace {key} ({} panes)", map.len());
         Ok(())
     }
 
