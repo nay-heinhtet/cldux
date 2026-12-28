@@ -147,6 +147,14 @@ package() {
   install -Dm644 crates/app/resources/THIRD_PARTY_LICENSES*.md -t "$lic/"
   install -Dm644 "$srcdir/cmux/cmux-tui/ATTRIBUTIONS.md" "$lic/ATTRIBUTIONS.cmux-tui.md"
   install -Dm644 "$srcdir/cmux/ghostty/LICENSE" "$lic/LICENSE.ghostty"
+  # Also compiled into Ghostty's library: Highway, uucode, itijah and simdutf.
+  # packaging/licenses has the texts that their downloads leave out.
+  local zp="$srcdir/cmux/ghostty/zig-pkg" hwy=N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE
+  install -Dm644 "$zp/$hwy/LICENSE" "$lic/LICENSE.highway"
+  install -Dm644 "$zp/$hwy/LICENSE-BSD3" "$lic/LICENSE-BSD3.highway"
+  install -Dm644 "$zp"/uucode-*/LICENSE.md "$lic/LICENSE.uucode"
+  install -Dm644 "$zp"/itijah-*/LICENSE "$lic/LICENSE.itijah"
+  install -Dm644 packaging/licenses/* -t "$lic/"
   install -Dm644 resources/ghostty-themes/NOTICE "$lic/NOTICE.themes"
   install -Dm644 "$cef/LICENSE.txt" "$lic/LICENSE.cef"
   install -Dm644 "$cef/CREDITS.html" "$lic/CREDITS.chromium.html"

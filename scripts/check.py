@@ -621,9 +621,12 @@ def names(bin_dir, server, work):
         (src / "cldux/target/release").symlink_to(bin_dir)
         (src / "cmux/cmux-tui/target/release").mkdir(parents=True)
         (src / "cmux/cmux-tui/target/release/cmux-tui").symlink_to(server)
-        (src / "cmux/ghostty").mkdir()
         # Licence texts that only the real sources have.
-        for f in ("cmux/cmux-tui/ATTRIBUTIONS.md", "cmux/ghostty/LICENSE", "LICENSES.rust.txt"):
+        zig = "cmux/ghostty/zig-pkg/"
+        hwy = zig + "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE/"
+        for f in ("cmux/cmux-tui/ATTRIBUTIONS.md", "cmux/ghostty/LICENSE", "LICENSES.rust.txt",
+                  hwy + "LICENSE", hwy + "LICENSE-BSD3", zig + "uucode-x/LICENSE.md", zig + "itijah-x/LICENSE"):
+            (src / f).parent.mkdir(parents=True, exist_ok=True)
             (src / f).touch()
         env = dict(os.environ, pkgdir=str(pkg), srcdir=str(src), BUILT=str(bin_dir))
         # The build copied the whole CEF distribution beside the binaries.
