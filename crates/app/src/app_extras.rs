@@ -17,7 +17,7 @@ impl App {
         d.set_application_name("Cldux");
         d.set_comments("An unofficial Linux client for cmux. Not affiliated with, supported or endorsed by Manaflow, Inc. or Anthropic.");
         d.set_application_icon("io.github.nay_heinhtet.Cldux");
-        d.set_version(&format!("{} (unofficial Linux port)", cldux_core::update::BASE_VERSION));
+        d.set_version(&format!("{} (unofficial Linux port of cmux {})", env!("CARGO_PKG_VERSION"), cldux_core::update::BASE_VERSION));
         d.set_developer_name("nay-heinhtet");
         d.set_copyright("© 2026 nay-heinhtet\n© 2024-present Manaflow, Inc. (cmux)");
         d.set_website(REPO);

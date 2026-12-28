@@ -2,19 +2,17 @@
 //! process, terminals window included, when it has no usable sandbox, so
 //! this is checked before CEF starts.
 
-use std::os::unix::fs::MetadataExt;
-use std::path::Path;
 use std::sync::OnceLock;
 
 /// Shown in the browser pane, and logged once, when there is no sandbox.
 pub const MISSING: &str = "The browser is off: this system does not let Chromium start its sandbox. Allow unprivileged user namespaces (sysctl kernel.unprivileged_userns_clone=1), then restart Cldux.";
 
-/// Chromium's own order: user namespaces first, then the setuid helper
-/// (`chrome-sandbox`) next to the binary. Checked once per run.
+/// Chromium's sandbox needs user namespaces here: no setuid helper
+/// (`chrome-sandbox`) is shipped. Checked once per run.
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     *AVAILABLE.get_or_init(|| {
-        let ok = user_namespaces() || Path::new(&crate::self_exe()).parent().is_some_and(|d| setuid_helper(&d.join("chrome-sandbox")));
+        let ok = user_namespaces();
         if !ok {
             eprintln!("cldux: {MISSING}");
         }
@@ -43,33 +41,5 @@ fn user_namespaces() -> bool {
             }
         }
         libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0
-    }
-}
-
-/// Chromium accepts the helper only when root owns it, it is setuid and
-/// anyone may run it.
-fn setuid_helper(path: &Path) -> bool {
-    std::fs::metadata(path).is_ok_and(|m| m.is_file() && helper_ok(m.uid(), m.mode()))
-}
-
-fn helper_ok(uid: u32, mode: u32) -> bool {
-    uid == 0 && mode & 0o4001 == 0o4001
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn helper_needs_root_setuid_and_execute() {
-        assert!(helper_ok(0, 0o104755));
-        assert!(!helper_ok(0, 0o100755), "not setuid");
-        assert!(!helper_ok(1000, 0o104755), "not owned by root");
-        assert!(!helper_ok(0, 0o104750), "not runnable by everyone");
-    }
-
-    #[test]
-    fn missing_helper_is_not_usable() {
-        assert!(!setuid_helper(Path::new("/nonexistent/chrome-sandbox")));
     }
 }

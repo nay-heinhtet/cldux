@@ -1,4 +1,5 @@
 target/
-packaging/arch/pkg/
-packaging/arch/src/
-packaging/arch/*.pkg.tar.*
+packaging/arch/*
+!packaging/arch/PKGBUILD
+!packaging/arch/.SRCINFO
+!packaging/arch/LICENSE

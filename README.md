@@ -12,7 +12,17 @@ It is built for the author's own Arch Linux laptop and shared as it is, with no 
 
 ## Build
 
-You need Rust, GTK 4, libadwaita, VTE 4, and a checkout of cmux beside this folder at the commit named in `Cargo.toml`, with its `cmux-tui` server built.
+To build and install the Arch package `cldux-git`:
+
+```sh
+git clone https://github.com/nay-heinhtet/cldux.git
+cd cldux/packaging/arch
+makepkg -si
+```
+
+The recipe downloads what it needs: the pinned `cmux-tui` server from cmux, Ghostty, Zig and the Chromium runtime (CEF). The package installs one command, `cldux`.
+
+To build by hand you need Rust, GTK 4, libadwaita, VTE 4, CMake, Ninja, and a checkout of cmux beside this folder at the commit named in `Cargo.toml`, with its `cmux-tui` server built.
 
 ```sh
 cargo build --release
@@ -20,15 +30,17 @@ target/release/cldux              # opens the app
 target/release/cldux tree         # any command controls it
 ```
 
-`packaging/arch/PKGBUILD` builds the Arch package `cldux-git` from this folder. It installs one command, `cldux`.
+## The browser
+
+The browser pane is Chromium, built into the package. It is updated **about once a month**, so it can be weeks behind on security fixes. Use a normal, up-to-date browser for banking and other sensitive logins.
+
+It runs web pages in Chromium's sandbox, which needs unprivileged user namespaces. Arch's standard kernel allows them. Where they are turned off, the browser pane stays off, says why, and the rest of the app works.
 
 ## Coming from cmux-linux
 
 This app was called cmux-linux. Quit it first (menu → Quit, not just closing the window), then install `cldux-git` (it replaces the `cmux-linux` package) and start Cldux. If you install while it is still running, it can no longer stop its background server, and agent hooks fail. The first start copies your settings, workspaces, browser logins and history, scrollback, Chief data and trusted commands to the new names. The old files are left as they are, so you can go back. Your project `cmux.json` files keep working.
 
 After the swap, restart agents that were already running, so they report to Cldux again.
-
-The browser pane runs web pages in Chromium's sandbox, which needs unprivileged user namespaces. Arch's standard kernel allows them. Where they are turned off, the browser pane stays off and the rest of the app works.
 
 ## Licence
 

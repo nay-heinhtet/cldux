@@ -1,57 +1,144 @@
+# Maintainer: nay-heinhtet <236204372+nay-heinhtet@users.noreply.github.com>
+# This recipe is 0BSD (see LICENSE beside it); what it builds is not.
+
 # Cldux: an unofficial Linux client for cmux (GTK 4 + libadwaita, VTE, CEF).
-# Built from this source tree; run `makepkg -si` in packaging/arch.
 pkgname=cldux-git
-pkgver=0.65.2
-pkgrel=10
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+# 0.65.2 was cmux's number; the epoch makes 0.1.0 an upgrade from it.
+epoch=1
 pkgdesc="Unofficial Linux client for cmux: vertical-tab workspaces of terminals, a browser and coding agents"
 arch=('x86_64')
 url="https://github.com/nay-heinhtet/cldux"
-license=('GPL-3.0-or-later')
+# Cldux; CEF/Chromium; Ghostty and the themes; Rust crates.
+license=('GPL-3.0-or-later' 'BSD-3-Clause' 'MIT' 'Apache-2.0')
 depends=('gtk4' 'libadwaita' 'vte4' 'nss' 'alsa-lib' 'at-spi2-core' 'libxss' 'libsecret' 'git')
+makedepends=('cargo' 'clang' 'cmake' 'ninja' 'patchelf' 'python')
 optdepends=('ripgrep: faster Find in Folder' 'github-cli: pull request status in the sidebar'
             'pipewire: custom notification sounds' 'libcanberra: desktop notification sound'
             'openssh: ssh workspaces')
 provides=('cldux')
 # Only one of the two is installed; the old user files stay.
 conflicts=('cldux' 'cmux-linux')
-makedepends=('cargo')
-options=('!strip' '!debug')
+# !lto: Rust's linker cannot read the gcc LTO objects of the C parts.
+options=('!strip' '!debug' '!lto')
 
-# The tree this PKGBUILD lives in, and the cmux checkout whose cmux-tui
-# server (pinned commit, see Cargo.toml) is bundled.
-_tree="$(realpath "$startdir/../..")"
-_cmux="${CMUX_SRC:-$HOME/src/cmux}"
+# The cmux-tui server, at the commit named in Cargo.toml, and what it needs.
+_cmux_commit=dd0ff4a4222eb9d2be1c577b6cd6221cf2e489b9
+_ghostty_commit=ef4f1570d62117ebc51e3b0f07ad4f34032267b6  # ghostty submodule at that commit
+_zig=0.16.0   # ghostty needs exactly this Zig
+# The Chromium runtime. Keep in step with the cef crate in crates/app.
+_cefver=158.0.7
+_cef="cef_binary_${_cefver}+g8900448+chromium-158.0.8127.108_linux64_minimal"
+source=("cldux::git+https://github.com/nay-heinhtet/cldux.git"
+        "cmux-$_cmux_commit.tar.gz::https://github.com/manaflow-ai/cmux/archive/$_cmux_commit.tar.gz"
+        "ghostty-$_ghostty_commit.tar.gz::https://github.com/manaflow-ai/ghostty/archive/$_ghostty_commit.tar.gz"
+        "$_cef.tar.bz2::https://cef-builds.spotifycdn.com/${_cef//+/%2B}.tar.bz2"
+        "zig-$_zig.tar.xz::https://ziglang.org/download/$_zig/zig-x86_64-linux-$_zig.tar.xz")
+noextract=("${source[@]:1}")
+noextract=("${noextract[@]%%::*}")
+sha256sums=('SKIP'
+            '469a22c2bf501c5f9d602e3b10dd7d7c4064526b575ad8b9e24a3056c38a02db'
+            '151b57759824312bbf6e64bbcd1647c6942c2aa330a0bbf28195810d96e5e0db'
+            'c3000d1c405d083ecc8607908a1c211a1ea069c208a129de32d1fdf462381085'
+            '70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00')
+
+pkgver() {
+  cd "$srcdir/cldux"
+  printf '%s.r%s.g%s' "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)" \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+# Everything is downloaded and built inside $srcdir, not in the user's folders.
+_env() {
+  export CARGO_HOME="$srcdir/cargo-home"
+  export CEF_PATH="$srcdir/cef-cache"
+  export ZIG="$srcdir/zig/zig"
+  export ZIG_GLOBAL_CACHE_DIR="$srcdir/zig-cache"
+  # The server's build.rs: no .git in the tarball, and no code for this CPU only.
+  export CMUX_TUI_BUILD_COMMIT="$_cmux_commit"
+  export CMUX_GHOSTTY_VT_ZIG_CPU=baseline
+  unset CARGO_TARGET_DIR
+}
+
+prepare() {
+  cd "$srcdir"
+  _env
+  rm -rf zig cmux cef-cache
+  mkdir -p zig cmux/ghostty "$ZIG_GLOBAL_CACHE_DIR/tmp"
+  bsdtar -xf "zig-$_zig.tar.xz" --strip-components=1 -C zig
+  # Cargo.toml points at ../cmux: the two checkouts are siblings.
+  bsdtar -xf "cmux-$_cmux_commit.tar.gz" --strip-components=1 -C cmux
+  bsdtar -xf "ghostty-$_ghostty_commit.tar.gz" --strip-components=1 -C cmux/ghostty
+
+  # CEF, laid out where the cef-dll-sys build script looks, so it never downloads.
+  local d="$CEF_PATH/$_cefver/cef_linux_x86_64" x="$srcdir/cef-cache/extract"
+  mkdir -p "$d" "$x"
+  bsdtar -xf "$_cef.tar.bz2" --strip-components=1 -C "$x"
+  mv "$x"/Release/* "$x"/Resources/* "$x"/CMakeLists.txt "$x"/cmake "$x"/include \
+     "$x"/libcef_dll "$x"/CREDITS.html "$x"/LICENSE.txt "$d"/
+  rm -rf "$x"
+  printf '{ "type": "minimal", "name": "%s.tar.bz2", "sha1": "%s" }\n' \
+    "$_cef" "$(sha1sum "$_cef.tar.bz2" | cut -d' ' -f1)" > "$d/archive.json"
+
+  # Fetch every dependency now, so build() needs no network.
+  (cd cmux/ghostty && "$ZIG" build --fetch=all)
+  (cd cmux/cmux-tui && cargo fetch --locked)
+  (cd cldux && cargo fetch --locked)
+}
 
 build() {
-  cd "$_tree"
-  cargo build --release --offline
+  cd "$srcdir"
+  _env
+  (cd cmux/cmux-tui && cargo build --release --frozen -p cmux-tui --bin cmux-tui)
+  (cd cldux && cargo build --release --frozen)
+  python cldux/packaging/rust-licenses.py cldux/Cargo.toml cmux/cmux-tui/Cargo.toml:cmux-tui > LICENSES.rust.txt
 }
 
 check() {
-  cd "$_tree"
-  cargo test --release --offline
+  cd "$srcdir/cldux"
+  _env
+  cargo test --release --frozen
 }
 
 package() {
-  local lib="$pkgdir/usr/lib/cldux" rel="${CLDUX_BUILD_DIR:-$_tree/target/release}"
-  install -d "$lib" "$pkgdir/usr/bin"
-  install -m755 "$rel/cldux" "$rel/cldux-app" "$lib/"
-  install -m755 "${CLDUX_SERVER_SRC:-$_cmux/cmux-tui/target/release/cmux-tui}" "$lib/"
-  # CEF runtime next to the binary (libcef finds its resources there).
+  cd "$srcdir/cldux"
+  local lib="$pkgdir/usr/lib/cldux" rel=target/release
+  local cef="$srcdir/cef-cache/$_cefver/cef_linux_x86_64"
+  install -d "$lib/locales" "$pkgdir/usr/bin"
+  install -m755 "$rel/cldux" "$rel/cldux-app" "$srcdir/cmux/cmux-tui/target/release/cmux-tui" "$lib/"
+  # build.rs adds the build-tree CEF folder to the runpath; drop it.
+  patchelf --set-rpath '$ORIGIN:/usr/lib/cldux' "$lib/cldux-app"
+  # The CEF runtime goes next to the binary (libcef finds its resources there).
+  # No setuid chrome-sandbox: Chromium's sandbox uses user namespaces.
+  local f
   for f in libcef.so libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
-           icudtl.dat v8_context_snapshot.bin resources.pak chrome_100_percent.pak chrome_200_percent.pak chrome-sandbox; do
-    [ -e "$rel/$f" ] && cp -a "$rel/$f" "$lib/"
+           icudtl.dat v8_context_snapshot.bin resources.pak chrome_100_percent.pak chrome_200_percent.pak; do
+    install -m644 "$cef/$f" "$lib/"
   done
-  cp -a "$rel/locales" "$lib/"
+  install -m644 "$cef"/locales/* "$lib/locales/"
   # One command: it opens the app, or controls it when given one.
   ln -s ../lib/cldux/cldux "$pkgdir/usr/bin/cldux"
-  local id=io.github.nay_heinhtet.Cldux
-  install -Dm644 "$_tree/packaging/$id.desktop" "$pkgdir/usr/share/applications/$id.desktop"
+
+  local id=io.github.nay_heinhtet.Cldux s
+  install -Dm644 "packaging/$id.desktop" -t "$pkgdir/usr/share/applications/"
   for s in 16 32 64 128 256 512; do
-    install -Dm644 "$_tree/packaging/icons/${s}x${s}/$id.png" "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/$id.png"
+    install -Dm644 "packaging/icons/${s}x${s}/$id.png" -t "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/"
   done
+
+  local themes="$pkgdir/usr/share/cldux/themes"
+  install -d "$themes"
+  install -m644 resources/ghostty-themes/* "$themes/"
+  rm "$themes/NOTICE"
+
   local lic="$pkgdir/usr/share/licenses/$pkgname"
-  install -Dm644 "$_tree/LICENSE" "$_tree/NOTICE" -t "$lic/"
-  install -Dm644 "$_tree/crates/app/resources/LICENSE" "$lic/LICENSE.cmux"
-  install -Dm644 "$_tree"/crates/app/resources/THIRD_PARTY_LICENSES*.md -t "$lic/"
+  install -Dm644 LICENSE NOTICE -t "$lic/"
+  install -Dm644 crates/app/resources/LICENSE "$lic/LICENSE.cmux"
+  install -Dm644 crates/app/resources/THIRD_PARTY_LICENSES*.md -t "$lic/"
+  install -Dm644 "$srcdir/cmux/cmux-tui/ATTRIBUTIONS.md" "$lic/ATTRIBUTIONS.cmux-tui.md"
+  install -Dm644 "$srcdir/cmux/ghostty/LICENSE" "$lic/LICENSE.ghostty"
+  install -Dm644 resources/ghostty-themes/NOTICE "$lic/NOTICE.themes"
+  install -Dm644 "$cef/LICENSE.txt" "$lic/LICENSE.cef"
+  install -Dm644 "$cef/CREDITS.html" "$lic/CREDITS.chromium.html"
+  install -Dm644 "$srcdir/LICENSES.rust.txt" -t "$lic/"
 }
