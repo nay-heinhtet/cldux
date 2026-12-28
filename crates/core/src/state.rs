@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Limits of the left sidebar's width, in pixels.
-pub const SIDEBAR_MIN: f64 = 180.0;
+pub const SIDEBAR_MIN: f64 = 120.0;
 pub const SIDEBAR_MAX: f64 = 500.0;
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]

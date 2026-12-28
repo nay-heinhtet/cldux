@@ -28,7 +28,7 @@ pub struct RowData {
     pub manual_unread: bool,
 }
 
-pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> gtk::ListBoxRow {
+pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData) -> gtk::ListBoxRow {
     let row = gtk::ListBoxRow::new();
     row.set_widget_name(&data.key);
     row.add_css_class("cldux-ws-row");
@@ -76,12 +76,6 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         badge.add_css_class("cldux-badge");
         top.append(&badge);
     }
-    if index < 9 {
-        let hint = gtk::Label::new(Some(&format!("{}", index + 1)));
-        hint.add_css_class("dim-label");
-        hint.add_css_class("caption");
-        top.append(&hint);
-    }
     vbox.append(&top);
     if let Some(d) = &data.description {
         let l = gtk::Label::new(Some(d));
@@ -90,6 +84,8 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         // A long unbroken word must not push the sidebar wider.
         l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.add_css_class("caption");
+        // Wrapped text fills the width it gets; it does not ask for more.
+        l.set_max_width_chars(1);
         l.add_css_class("cldux-ws-description");
         vbox.append(&l);
     }
@@ -128,6 +124,8 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         l.set_wrap(true);
         l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.add_css_class("caption");
+        // Wrapped text fills the width it gets; it does not ask for more.
+        l.set_max_width_chars(1);
         l.add_css_class("cldux-ws-alert");
         vbox.append(&l);
     }

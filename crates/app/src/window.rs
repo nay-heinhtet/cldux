@@ -16,6 +16,9 @@ use std::rc::Rc;
 /// Width of the strip that resizes the left sidebar.
 const GRIP: i32 = 6;
 
+/// How close a drag must come to the text's width to snap to it.
+const SNAP: f64 = 16.0;
+
 /// Fixes the left sidebar at `width`, kept within its limits.
 fn set_sidebar_width(split: &adw::OverlaySplitView, width: f64) {
     let width = width.clamp(SIDEBAR_MIN, SIDEBAR_MAX);
@@ -255,6 +258,12 @@ impl Win {
         win
     }
 
+    /// The sidebar width that just holds the longest line in its rows.
+    fn text_width(&self) -> f64 {
+        let natural = self.list.measure(gtk::Orientation::Horizontal, -1).1;
+        f64::from(natural + GRIP).clamp(SIDEBAR_MIN, SIDEBAR_MAX)
+    }
+
     /// Dragging `grip` sets the sidebar's width.
     fn resize_by_drag(self: &Rc<Self>, app: &Rc<App>, grip: &gtk::Box) {
         let drag = gtk::GestureDrag::new();
@@ -286,7 +295,12 @@ impl Win {
             let (from, width) = start.get();
             // Right-to-left languages put the sidebar on the right.
             let sign = if win.split.direction() == gtk::TextDirection::Rtl { -1.0 } else { 1.0 };
-            set_sidebar_width(&win.split, width + sign * (x - from));
+            let mut width = width + sign * (x - from);
+            let fit = win.text_width();
+            if (width - fit).abs() <= SNAP {
+                width = fit;
+            }
+            set_sidebar_width(&win.split, width);
         });
         let app = Rc::downgrade(app);
         drag.connect_drag_end(move |_, _, _| {
@@ -540,8 +554,7 @@ impl Win {
                 }
                 Line::Row(k) => {
                     let Some(data) = rows_data.iter().find(|d| d.key == *k) else { continue };
-                    let i = keys.iter().position(|x| x == k).unwrap_or(99);
-                    let row = crate::sidebar::build_row(app, self, data, i);
+                    let row = crate::sidebar::build_row(app, self, data);
                     // Rows under an open header get the folder's side borders;
                     // the last one closes the box.
                     if in_group && crate::wsmeta::meta(k).group.is_some() && !crate::wsmeta::meta(k).pinned {
