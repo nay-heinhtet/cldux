@@ -52,6 +52,7 @@ pkgver() {
 # Everything is downloaded and built inside $srcdir, not in the user's folders.
 _env() {
   export CARGO_HOME="$srcdir/cargo-home"
+  export CARGO_NET_RETRY=10
   export CEF_PATH="$srcdir/cef-cache"
   export ZIG="$srcdir/zig/zig"
   export ZIG_GLOBAL_CACHE_DIR="$srcdir/zig-cache"
@@ -82,7 +83,15 @@ prepare() {
     "$_cef" "$(sha1sum "$_cef.tar.bz2" | cut -d' ' -f1)" > "$d/archive.json"
 
   # Fetch every dependency now, so build() needs no network.
-  (cd cmux/ghostty && "$ZIG" build --fetch=all)
+  # Listing the steps (-l) with build.rs's own options downloads only what the
+  # library needs (--fetch=all takes far more). Zig does not retry, so we do.
+  (cd cmux/ghostty
+   for try in 1 2 3 4 5; do
+     "$ZIG" build -l -Demit-lib-vt=true -Demit-xcframework=false -Doptimize=ReleaseFast \
+       -Dcpu="$CMUX_GHOSTTY_VT_ZIG_CPU" >/dev/null && exit 0
+     echo "Zig download failed (try $try of 5)" >&2
+   done
+   exit 1)
   (cd cmux/cmux-tui && cargo fetch --locked)
   (cd cldux && cargo fetch --locked)
 }
