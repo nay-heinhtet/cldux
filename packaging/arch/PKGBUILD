@@ -55,6 +55,7 @@ _env() {
   export CARGO_NET_RETRY=10
   export CEF_PATH="$srcdir/cef-cache"
   export ZIG="$srcdir/zig/zig"
+  export PATH="$srcdir/zig:$PATH"  # Ghostty's build script runs `zig` by name
   export ZIG_GLOBAL_CACHE_DIR="$srcdir/zig-cache"
   # The server's build.rs: no .git in the tarball, and no code for this CPU only.
   export CMUX_TUI_BUILD_COMMIT="$_cmux_commit"
