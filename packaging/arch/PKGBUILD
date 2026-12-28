@@ -3,7 +3,7 @@
 
 # Cldux: an unofficial Linux client for cmux (GTK 4 + libadwaita, VTE, CEF).
 pkgname=cldux-git
-pkgver=0.1.0.r0.g0000000
+pkgver=0.1.0.r24.g3a6d1e3
 pkgrel=1
 # 0.65.2 was cmux's number; the epoch makes 0.1.0 an upgrade from it.
 epoch=1
