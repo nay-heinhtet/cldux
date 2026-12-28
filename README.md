@@ -24,7 +24,7 @@ target/release/cldux tree         # any command controls it
 
 ## Coming from cmux-linux
 
-This app was called cmux-linux. Close it, install `cldux-git` (it replaces the `cmux-linux` package) and start Cldux. The first start copies your settings, workspaces, browser logins and history, scrollback, Chief data and trusted commands to the new names. The old files are left as they are, so you can go back. Your project `cmux.json` files keep working.
+This app was called cmux-linux. Quit it first (menu → Quit, not just closing the window), then install `cldux-git` (it replaces the `cmux-linux` package) and start Cldux. If you install while it is still running, it can no longer stop its background server, and agent hooks fail. The first start copies your settings, workspaces, browser logins and history, scrollback, Chief data and trusted commands to the new names. The old files are left as they are, so you can go back. Your project `cmux.json` files keep working.
 
 After the swap, restart agents that were already running, so they report to Cldux again.
 
