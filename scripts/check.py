@@ -631,7 +631,7 @@ def names(bin_dir, server, work):
             mkdir -p "$srcdir/cef-cache/$_cefver"
             ln -s "$BUILT" "$srcdir/cef-cache/$_cefver/cef_linux_x86_64"
             package
-            echo "conflicts=${conflicts[*]}""""
+            echo conflicts="${conflicts[*]}" """
         r = subprocess.run(["bash", "-ec", script, "bash", str(REPO / "packaging/arch/PKGBUILD")],
                            env=env, capture_output=True, text=True)
         expect(r.returncode == 0, f"packaging failed: {r.stderr}")

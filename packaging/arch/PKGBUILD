@@ -112,7 +112,7 @@ package() {
   # The CEF runtime goes next to the binary (libcef finds its resources there).
   # No setuid chrome-sandbox: Chromium's sandbox uses user namespaces.
   local f
-  for f in libcef.so libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
+  for f in libcef.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
            icudtl.dat v8_context_snapshot.bin resources.pak chrome_100_percent.pak chrome_200_percent.pak; do
     case $f in *.so*) install -m755 "$cef/$f" "$lib/" ;; *) install -m644 "$cef/$f" "$lib/" ;; esac
   done
