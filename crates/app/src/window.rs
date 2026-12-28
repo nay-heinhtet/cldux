@@ -7,11 +7,21 @@ use crate::layout::{self, BuildCtx, WorkspaceView};
 use crate::terminal::TermView;
 use adw::prelude::*;
 use cldux_core::model::Tree;
-use cldux_core::state::WindowState;
+use cldux_core::state::{SIDEBAR_MAX, SIDEBAR_MIN, WindowState};
 use gtk::{gdk, gio, glib};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+
+/// Width of the strip that resizes the left sidebar.
+const GRIP: i32 = 6;
+
+/// Fixes the left sidebar at `width`, kept within its limits.
+fn set_sidebar_width(split: &adw::OverlaySplitView, width: f64) {
+    let width = width.clamp(SIDEBAR_MIN, SIDEBAR_MAX);
+    split.set_min_sidebar_width(width);
+    split.set_max_sidebar_width(width);
+}
 
 pub struct Win {
     pub id: String,
@@ -76,6 +86,15 @@ impl Win {
         let side = adw::ToolbarView::new();
         side.add_top_bar(&side_header);
         side.set_content(Some(&list_scroll));
+        // A strip along the right edge takes the drag that sets the width.
+        let grip = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        grip.set_width_request(GRIP);
+        grip.set_halign(gtk::Align::End);
+        grip.set_cursor_from_name(Some("col-resize"));
+        list_scroll.set_margin_end(GRIP);
+        let side_overlay = gtk::Overlay::new();
+        side_overlay.set_child(Some(&side));
+        side_overlay.add_overlay(&grip);
 
         // Content.
         let content = gtk::Stack::new();
@@ -137,11 +156,10 @@ impl Win {
         main.set_content(Some(&right));
 
         let split = adw::OverlaySplitView::new();
-        split.set_sidebar(Some(&side));
+        split.set_sidebar(Some(&side_overlay));
         split.set_content(Some(&main));
-        split.set_min_sidebar_width(180.0);
-        split.set_max_sidebar_width(state.sidebar_width.max(320.0));
-        split.set_sidebar_width_fraction(0.2);
+        split.set_sidebar_width_unit(adw::LengthUnit::Px);
+        set_sidebar_width(&split, state.sidebar_width);
         split.set_show_sidebar(state.sidebar_visible);
         split.bind_property("show-sidebar", &toggle, "active").sync_create().bidirectional().build();
         let toasts = adw::ToastOverlay::new();
@@ -233,7 +251,50 @@ impl Win {
             });
         }
         win.install_actions(app);
+        win.resize_by_drag(app, &grip);
         win
+    }
+
+    /// Dragging `grip` sets the sidebar's width.
+    fn resize_by_drag(self: &Rc<Self>, app: &Rc<App>, grip: &gtk::Box) {
+        let drag = gtk::GestureDrag::new();
+        // Pointer and width when the drag began. Positions are taken in the
+        // window, which stays put while the grip moves under the pointer.
+        let start = Rc::new(Cell::new((0.0, 0.0)));
+        let win = Rc::downgrade(self);
+        let at = move |g: &gtk::GestureDrag, dx: f64| -> Option<(Rc<Win>, f64)> {
+            let win = win.upgrade()?;
+            let (x, y) = g.start_point()?;
+            let p = gtk::graphene::Point::new((x + dx) as f32, y as f32);
+            let x = g.widget()?.compute_point(&win.window, &p)?.x() as f64;
+            Some((win, x))
+        };
+        let at = Rc::new(at);
+        {
+            let at = at.clone();
+            let start = start.clone();
+            drag.connect_drag_begin(move |g, _, _| {
+                // Keeps the header bar from moving the window instead.
+                g.set_state(gtk::EventSequenceState::Claimed);
+                if let Some((win, x)) = at(g, 0.0) {
+                    start.set((x, win.split.min_sidebar_width()));
+                }
+            });
+        }
+        drag.connect_drag_update(move |g, dx, _| {
+            let Some((win, x)) = at(g, dx) else { return };
+            let (from, width) = start.get();
+            // Right-to-left languages put the sidebar on the right.
+            let sign = if win.split.direction() == gtk::TextDirection::Rtl { -1.0 } else { 1.0 };
+            set_sidebar_width(&win.split, width + sign * (x - from));
+        });
+        let app = Rc::downgrade(app);
+        drag.connect_drag_end(move |_, _, _| {
+            if let Some(app) = app.upgrade() {
+                app.schedule_save();
+            }
+        });
+        grip.add_controller(drag);
     }
 
     pub fn close(win: &Rc<Win>) {
@@ -336,7 +397,7 @@ impl Win {
             width: self.window.default_width(),
             height: self.window.default_height(),
             maximized: self.window.is_maximized(),
-            sidebar_width: self.split.max_sidebar_width(),
+            sidebar_width: self.split.min_sidebar_width(),
             sidebar_visible: self.split.shows_sidebar(),
             selected: self.selected.borrow().clone(),
             blank: self.blank,

@@ -1041,11 +1041,11 @@ impl App {
     }
 
     pub fn row_data(&self, ws: &Workspace) -> RowData {
-        use cldux_core::sidebar::format_branch_line;
         let meta = self.meta.borrow();
         let m = meta.workspaces.get(&ws.key).cloned().unwrap_or_default();
-        crate::settings_ui::set_workspace_dir(&ws.key, m.branch_lines.first().and_then(|(_, d)| d.first()).map(String::as_str));
-        let details = m.branch_lines.iter().map(|(b, d)| format_branch_line(b, d)).filter(|s| !s.is_empty()).collect();
+        let home = cldux_core::state::home();
+        let dir = m.folder.as_deref().map(|f| cldux_core::sidebar::shorten_path(f, &home.to_string_lossy()));
+        crate::settings_ui::set_workspace_dir(&ws.key, dir.as_deref());
         let prs = m.pull_requests.iter().map(|p| (format!("PR #{} {}", p.number, p.state), p.url.clone())).collect();
         // Agent summary: the most urgent state among the workspace's tabs.
         let rank = |s: &str| match s {
@@ -1075,7 +1075,7 @@ impl App {
             .iter()
             .find(|n| n.terminal.as_ref().is_some_and(|t| terms.contains(t)))
             .map(|n| if n.body.is_empty() { n.title.clone() } else { format!("{}: {}", n.title, n.body) });
-        let mut details: Vec<String> = details;
+        let mut details: Vec<String> = m.branches.clone();
         if let Some(s) = self.ssh_workspaces.borrow().get(&ws.key) {
             details.insert(0, format!("ssh: {}", s.target));
         }
@@ -1089,7 +1089,6 @@ impl App {
             name: ws.display_name(),
             details: if on("sidebar.showBranchDirectory") { details } else { Vec::new() },
             prs: if on("sidebar.showPullRequests") { prs } else { Vec::new() },
-            ports: if on("sidebar.showPorts") { m.ports } else { Vec::new() },
             alert: alert.filter(|_| on("sidebar.showNotificationMessage")),
             unread,
             agent: agent.filter(|_| cfg.bool("sidebar.showAgentActivity")),

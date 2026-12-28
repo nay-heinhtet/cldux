@@ -14,7 +14,6 @@ pub struct RowData {
     pub details: Vec<String>,
     /// (label, url)
     pub prs: Vec<(String, String)>,
-    pub ports: Vec<u16>,
     pub alert: Option<String>,
     pub unread: usize,
     pub agent: Option<String>,
@@ -88,6 +87,8 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         let l = gtk::Label::new(Some(d));
         l.set_xalign(0.0);
         l.set_wrap(true);
+        // A long unbroken word must not push the sidebar wider.
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.add_css_class("caption");
         l.add_css_class("cldux-ws-description");
         vbox.append(&l);
@@ -119,32 +120,13 @@ pub fn build_row(app: &Rc<App>, win: &Rc<Win>, data: &RowData, index: usize) -> 
         });
         vbox.append(&l);
     }
-    if !data.ports.is_empty() {
-        let pbox = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        for port in &data.ports {
-            let l = gtk::Label::new(None);
-            l.set_markup(&format!("<a href=\"http://localhost:{port}\">:{port}</a>"));
-            l.set_tooltip_text(Some(&crate::i18n::tr("Open localhost port")));
-            l.add_css_class("caption");
-            l.add_css_class("monospace");
-            let appw = Rc::downgrade(app);
-            let ww = Rc::downgrade(win);
-            l.connect_activate_link(move |_, uri| {
-                if let (Some(app), Some(win)) = (appw.upgrade(), ww.upgrade()) {
-                    app.open_url_in_browser(&win, uri);
-                }
-                glib::Propagation::Stop
-            });
-            pbox.append(&l);
-        }
-        vbox.append(&pbox);
-    }
     if let Some(alert) = &data.alert {
         let l = gtk::Label::new(Some(alert));
         l.set_xalign(0.0);
         l.set_ellipsize(gtk::pango::EllipsizeMode::End);
         l.set_lines(2);
         l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         l.add_css_class("caption");
         l.add_css_class("cldux-ws-alert");
         vbox.append(&l);
@@ -280,6 +262,7 @@ pub fn build_group_header(app: &Rc<App>, name: &str, count: usize, collapsed: bo
     b.append(&arrow);
     let l = gtk::Label::new(Some(name));
     l.add_css_class("heading");
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     l.set_xalign(0.0);
     l.set_hexpand(true);
     b.append(&l);

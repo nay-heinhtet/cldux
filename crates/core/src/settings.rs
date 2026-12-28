@@ -43,9 +43,8 @@ pub const SPECS: &[Spec] = &[
     spec("app.mathPaneAuto", "General", "Open the math pane when a reply has a formula", "Once per window and chat", Kind::Bool(true)),
     spec("sidebar.hideAllDetails", "Sidebar", "Hide all details", "Only names, badges and agent state", Kind::Bool(false)),
     spec("sidebar.showAgentActivity", "Sidebar", "Show agent activity", "", Kind::Bool(true)),
-    spec("sidebar.showBranchDirectory", "Sidebar", "Show branch and folder", "", Kind::Bool(true)),
+    spec("sidebar.showBranchDirectory", "Sidebar", "Show git branch", "", Kind::Bool(true)),
     spec("sidebar.showPullRequests", "Sidebar", "Show pull requests", "", Kind::Bool(true)),
-    spec("sidebar.showPorts", "Sidebar", "Show listening ports", "", Kind::Bool(true)),
     spec("sidebar.showNotificationMessage", "Sidebar", "Show the latest alert", "", Kind::Bool(true)),
     spec("terminal.copyOnSelect", "Terminal", "Copy on select", "Selected text goes to the clipboard", Kind::Bool(false)),
     spec("terminal.agentHibernation.enabled", "Terminal", "Hibernate idle agents", "Stop idle, off-screen Claude sessions over the limit", Kind::Bool(false)),
@@ -248,11 +247,11 @@ mod tests {
 
     #[test]
     fn defaults_and_reads() {
-        let s = Settings::parse("[app]\nconfirmQuit = \"never\"\nappearance = \"purple\"\n[sidebar]\nshowPorts = false\n");
+        let s = Settings::parse("[app]\nconfirmQuit = \"never\"\nappearance = \"purple\"\n[sidebar]\nshowPullRequests = false\n");
         assert_eq!(s.str("app.confirmQuit"), "never");
         assert_eq!(s.str("app.appearance"), "system", "bad choice falls back");
-        assert!(!s.bool("sidebar.showPorts"));
-        assert!(s.bool("sidebar.showPullRequests"));
+        assert!(!s.bool("sidebar.showPullRequests"));
+        assert!(s.bool("sidebar.showBranchDirectory"));
         assert_eq!(s.int("terminal.agentHibernation.idleSeconds"), 5);
     }
 
@@ -273,11 +272,11 @@ mod tests {
     #[test]
     fn writes_keep_comments() {
         let text = "# my settings\n[shortcuts]\nnewTab = \"<Ctrl>t\" # keep\n";
-        let out = set_in(text, "sidebar.showPorts", &SetValue::Bool(false)).unwrap();
+        let out = set_in(text, "sidebar.showPullRequests", &SetValue::Bool(false)).unwrap();
         assert!(out.contains("# my settings") && out.contains("# keep"));
         let out = set_in(&out, "terminal.agentHibernation.idleSeconds", &SetValue::Int(600)).unwrap();
         let s = Settings::parse(&out);
-        assert!(!s.bool("sidebar.showPorts"));
+        assert!(!s.bool("sidebar.showPullRequests"));
         assert_eq!(s.int("terminal.agentHibernation.idleSeconds"), 600);
         let out = set_in(&out, "app.windowTitleTemplate", &SetValue::Str("x".into())).unwrap();
         let out = set_in(&out, "app.windowTitleTemplate", &SetValue::Str(String::new())).unwrap();

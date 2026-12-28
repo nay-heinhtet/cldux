@@ -4,6 +4,10 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Limits of the left sidebar's width, in pixels.
+pub const SIDEBAR_MIN: f64 = 180.0;
+pub const SIDEBAR_MAX: f64 = 500.0;
+
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct WindowState {
@@ -12,6 +16,9 @@ pub struct WindowState {
     pub width: i32,
     pub height: i32,
     pub maximized: bool,
+    /// The width the person dragged to. Stored as `sidebar_px` because the
+    /// old `sidebar_width` held an upper limit, not the width on screen.
+    #[serde(rename = "sidebar_px")]
     pub sidebar_width: f64,
     pub sidebar_visible: bool,
     pub selected: Option<String>,
@@ -101,6 +108,9 @@ mod tests {
         let g = WindowsFile::load_from(&path);
         assert_eq!(g.sessions["s"][0].width, 1280);
         assert!(!g.sessions["s"][0].blank);
+        // The old field was an upper limit, so it is not read as the width.
+        std::fs::write(&path, r#"{"sessions":{"s":[{"id":"x","sidebar_width":320.0}]}}"#).unwrap();
+        assert_eq!(WindowsFile::load_from(&path).sessions["s"][0].sidebar_width, 240.0);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -1,5 +1,5 @@
 //! Background poller for sidebar metadata: folder and git branch per
-//! terminal, pull requests (`gh`), listening ports, and agent states.
+//! terminal, pull requests (`gh`), and agent states.
 //! Runs off the GTK thread on its own server connection, once a second.
 
 use cmux::raw::{Client, ClientConfig};
@@ -40,7 +40,6 @@ pub fn spawn(socket: PathBuf, session: String, targets: Targets, tx: async_chann
     std::thread::Builder::new()
         .name("cldux-meta".into())
         .spawn(move || {
-            let home = cldux_core::state::home().to_string_lossy().to_string();
             let mut client: Option<Client> = None;
             let mut prs: HashMap<(PathBuf, String), (Instant, Option<PullRequest>)> = HashMap::new();
             let mut last: Option<(HashMap<String, WorkspaceMeta>, HashMap<u64, String>, Vec<Note>)> = None;
@@ -51,7 +50,7 @@ pub fn spawn(socket: PathBuf, session: String, targets: Targets, tx: async_chann
                         .ok();
                 }
                 if let Some(c) = client.as_mut() {
-                    match poll_once(c, &targets, &home, &mut prs) {
+                    match poll_once(c, &targets, &mut prs) {
                         Ok(mut update) => {
                             match read_notifications(&session) {
                                 Ok(n) => update.notifications = n,
@@ -90,37 +89,24 @@ fn call(c: &mut Client, cmd: &str, params: Value) -> Result<Value, String> {
 fn poll_once(
     c: &mut Client,
     targets: &Targets,
-    home: &str,
     prs: &mut HashMap<(PathBuf, String), (Instant, Option<PullRequest>)>,
 ) -> Result<MetaUpdate, String> {
     let targets = targets.lock().unwrap().clone();
     let mut per_ws: HashMap<String, Vec<TermInfo>> = HashMap::new();
-    let mut term_pids: HashMap<i32, String> = HashMap::new();
     for (ws, surface) in &targets {
         let info = match call(c, "process-info", json!({"surface": surface})) {
             Ok(v) => v,
             Err(e) if e.contains("connection") || e.contains("Closed") => return Err(e),
             Err(_) => continue,
         };
-        let pid = info.get("pid").and_then(Value::as_i64).map(|p| p as i32);
         let cwd = info.get("foreground_cwd").or(info.get("cwd")).and_then(Value::as_str).map(str::to_string);
         let branch = cwd.as_deref().and_then(|d| sidebar::git_branch(Path::new(d)));
-        if let Some(p) = pid {
-            term_pids.insert(p, ws.clone());
-        }
-        per_ws.entry(ws.clone()).or_default().push(TermInfo { pid, cwd, branch });
+        per_ws.entry(ws.clone()).or_default().push(TermInfo { cwd, branch });
     }
-    let listeners = call(c, "machine-listening-tcp", Value::Null)
-        .ok()
-        .and_then(|v| v.get("stdout").and_then(Value::as_str).map(sidebar::parse_ss))
-        .unwrap_or_default();
-    let ports = sidebar::assign_ports(&listeners, &term_pids, sidebar::proc_parent);
-
     let mut workspaces = HashMap::new();
     for (ws, terms) in &per_ws {
         let mut meta = WorkspaceMeta {
-            branch_lines: sidebar::branch_lines(terms, home),
-            ports: ports.get(ws).cloned().unwrap_or_default(),
+            branches: sidebar::branches(terms),
             folder: terms.iter().find_map(|t| t.cwd.clone()),
             ..Default::default()
         };
