@@ -114,7 +114,7 @@ package() {
   local f
   for f in libcef.so libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 vk_swiftshader_icd.json \
            icudtl.dat v8_context_snapshot.bin resources.pak chrome_100_percent.pak chrome_200_percent.pak; do
-    install -m644 "$cef/$f" "$lib/"
+    case $f in *.so*) install -m755 "$cef/$f" "$lib/" ;; *) install -m644 "$cef/$f" "$lib/" ;; esac
   done
   install -m644 "$cef"/locales/* "$lib/locales/"
   # One command: it opens the app, or controls it when given one.

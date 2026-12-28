@@ -612,12 +612,32 @@ def data_carry_over(box):
 def names(bin_dir, server, work):
     """Packages the build and looks at what would be installed."""
     pkg = Path(tempfile.mkdtemp(prefix="check-pkg-", dir=work))
+    # package() works in makepkg's $srcdir: stand one up from the tree and the build.
+    src = Path(tempfile.mkdtemp(prefix="check-src-", dir=work))
     try:
-        env = dict(os.environ, pkgdir=str(pkg), startdir=str(REPO / "packaging/arch"),
-                   CLDUX_BUILD_DIR=str(bin_dir), CLDUX_SERVER_SRC=str(server))
-        r = subprocess.run(["bash", "-ec", 'source "$startdir/PKGBUILD"; package; echo "conflicts=${conflicts[*]}"'],
+        (src / "cldux/target").mkdir(parents=True)
+        for f in ("packaging", "crates", "resources", "LICENSE", "NOTICE"):
+            (src / "cldux" / f).symlink_to(REPO / f)
+        (src / "cldux/target/release").symlink_to(bin_dir)
+        (src / "cmux/cmux-tui/target/release").mkdir(parents=True)
+        (src / "cmux/cmux-tui/target/release/cmux-tui").symlink_to(server)
+        (src / "cmux/ghostty").mkdir()
+        # Licence texts that only the real sources have.
+        for f in ("cmux/cmux-tui/ATTRIBUTIONS.md", "cmux/ghostty/LICENSE", "LICENSES.rust.txt"):
+            (src / f).touch()
+        env = dict(os.environ, pkgdir=str(pkg), srcdir=str(src), BUILT=str(bin_dir))
+        # The build copied the whole CEF distribution beside the binaries.
+        script = """source "$1"
+            mkdir -p "$srcdir/cef-cache/$_cefver"
+            ln -s "$BUILT" "$srcdir/cef-cache/$_cefver/cef_linux_x86_64"
+            package
+            echo "conflicts=${conflicts[*]}""""
+        r = subprocess.run(["bash", "-ec", script, "bash", str(REPO / "packaging/arch/PKGBUILD")],
                            env=env, capture_output=True, text=True)
         expect(r.returncode == 0, f"packaging failed: {r.stderr}")
+        setuid = [str(f.relative_to(pkg)) for f in pkg.rglob("*") if not f.is_symlink() and f.stat().st_mode & 0o6000]
+        expect(not setuid and not (pkg / "usr/lib/cldux/chrome-sandbox").exists(), f"setuid files or a sandbox helper: {setuid}")
+        expect((pkg / "usr/share/cldux/themes/Dracula").is_file(), "the terminal themes are not installed")
         commands = sorted(f.name for f in (pkg / "usr/bin").iterdir())
         expect(commands == ["cldux"], f"the package installs these commands: {commands}")
         entries = sorted(f.name for f in (pkg / "usr/share/applications").iterdir())
@@ -629,6 +649,7 @@ def names(bin_dir, server, work):
         expect(v.stdout.startswith("cldux "), f"the installed command does not run: {v.stdout}{v.stderr}")
     finally:
         shutil.rmtree(pkg, ignore_errors=True)
+        shutil.rmtree(src, ignore_errors=True)
 
 
 CARRY = [data_carry_over]
