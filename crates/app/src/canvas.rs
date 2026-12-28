@@ -14,6 +14,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 const SUBJECT: &str = "canvas";
+/// Marks the pane under the pointer, which saved frames must not move.
+const DRAGGING: &str = "dragging";
 
 impl App {
     pub fn sync_canvas(&self) {
@@ -116,7 +118,7 @@ pub fn reveal(view: &WorkspaceView, pane: u64) {
     let items = view.canvas_items.borrow();
     let (Some(w), Some(sw)) = (items.get(&pane), view.canvas_scroller.borrow().clone()) else { return };
     if let Some(fixed) = view.canvas_fixed.borrow().as_ref() {
-        let (x, y) = fixed.child_position(w);
+        let (x, y) = position(fixed, w);
         sw.hadjustment().set_value(x - 24.0);
         sw.vadjustment().set_value(y - 24.0);
     }
@@ -164,59 +166,44 @@ pub fn build(view: &Rc<WorkspaceView>, screen: &Screen, state: &CanvasState, ctx
         item.set_size_request(f.w as i32, f.h as i32);
         fixed.put(&item, f.x, f.y);
         let key = view.key.clone();
-        // Move by the handle.
+        // Move by the handle, resize from the corner.
+        let save = {
+            let (fx, it, app, key) = (fixed.clone(), item.clone(), Rc::downgrade(ctx.app), key.clone());
+            Rc::new(move || {
+                let (x, y) = position(&fx, &it);
+                let (w, h) = it.size_request();
+                if let Some(app) = app.upgrade() {
+                    app.canvas_update(&key, |s| s.set(pane, Frame { x, y, w: w as f64, h: h as f64 }));
+                    grow(&fx, &app.canvas_state(&key).unwrap_or_default());
+                }
+            })
+        };
+        let start = Rc::new(Cell::new((0.0, 0.0)));
         {
-            let drag = gtk::GestureDrag::new();
-            let start = Rc::new(Cell::new((0.0, 0.0)));
-            let (fx, it) = (fixed.clone(), item.clone());
-            let st = start.clone();
-            drag.connect_drag_begin(move |_, _, _| {
-                st.set(fx.child_position(&it));
-                // Bring to front.
-                fx.remove(&it);
-                fx.put(&it, st.get().0, st.get().1);
-            });
             let (fx, it, st) = (fixed.clone(), item.clone(), start.clone());
-            drag.connect_drag_update(move |_, dx, dy| {
+            let begin = move || {
+                st.set(position(&fx, &it));
+                // Bring to front. Removing and re-adding would end the drag.
+                it.insert_before(&fx, None::<&gtk::Widget>);
+            };
+            let (fx, it, st) = (fixed.clone(), item.clone(), start.clone());
+            let update = move |dx: f64, dy: f64| {
                 let (x, y) = st.get();
                 fx.move_(&it, (x + dx).max(0.0), (y + dy).max(0.0));
-            });
-            let (fx, it) = (fixed.clone(), item.clone());
-            let app = Rc::downgrade(ctx.app);
-            let key = key.clone();
-            drag.connect_drag_end(move |_, _, _| {
-                let (x, y) = fx.child_position(&it);
-                let (w, h) = it.size_request();
-                if let Some(app) = app.upgrade() {
-                    app.canvas_update(&key, |s| s.set(pane, Frame { x, y, w: w as f64, h: h as f64 }));
-                    grow(&fx, &app.canvas_state(&key).unwrap_or_default());
-                }
-            });
-            handle.add_controller(drag);
+            };
+            let save = save.clone();
+            on_drag(&handle, &item, &fixed, begin, update, move || save());
         }
-        // Resize from the corner.
         {
-            let drag = gtk::GestureDrag::new();
-            let start = Rc::new(Cell::new((0, 0)));
-            let it = item.clone();
-            let st = start.clone();
-            drag.connect_drag_begin(move |_, _, _| st.set(it.size_request()));
-            let (it, st) = (item.clone(), start.clone());
-            drag.connect_drag_update(move |_, dx, dy| {
+            let size = Rc::new(Cell::new((0, 0)));
+            let (it, st) = (item.clone(), size.clone());
+            let begin = move || st.set(it.size_request());
+            let (it, st) = (item.clone(), size.clone());
+            let update = move |dx: f64, dy: f64| {
                 let (w, h) = st.get();
                 it.set_size_request(((w as f64 + dx) as i32).max(cldux_core::canvas::MIN_W as i32), ((h as f64 + dy) as i32).max(cldux_core::canvas::MIN_H as i32));
-            });
-            let (fx, it) = (fixed.clone(), item.clone());
-            let app = Rc::downgrade(ctx.app);
-            drag.connect_drag_end(move |_, _, _| {
-                let (x, y) = fx.child_position(&it);
-                let (w, h) = it.size_request();
-                if let Some(app) = app.upgrade() {
-                    app.canvas_update(&key, |s| s.set(pane, Frame { x, y, w: w as f64, h: h as f64 }));
-                    grow(&fx, &app.canvas_state(&key).unwrap_or_default());
-                }
-            });
-            corner.add_controller(drag);
+            };
+            on_drag(&corner, &item, &fixed, begin, update, move || save());
         }
         items.insert(pane, item.upcast::<gtk::Widget>());
     }
@@ -225,6 +212,51 @@ pub fn build(view: &Rc<WorkspaceView>, screen: &Screen, state: &CanvasState, ctx
     *view.canvas_fixed.borrow_mut() = Some(fixed);
     *view.canvas_scroller.borrow_mut() = Some(sw.clone());
     sw.upcast()
+}
+
+/// Drags on `widget`, reporting how far the pointer went on the canvas. The
+/// gesture's own offsets are relative to `widget`, which the drag moves, so
+/// each position is converted to `canvas` coordinates.
+fn on_drag(widget: &impl IsA<gtk::Widget>, pane: &gtk::Box, canvas: &gtk::Fixed, begin: impl Fn() + 'static, update: impl Fn(f64, f64) + 'static, end: impl Fn() + 'static) {
+    let drag = gtk::GestureDrag::new();
+    let from = Rc::new(Cell::new((0.0, 0.0)));
+    let canvas = canvas.clone();
+    let at = Rc::new(move |g: &gtk::GestureDrag, dx: f64, dy: f64| -> Option<(f64, f64)> {
+        let (x, y) = g.start_point()?;
+        let p = gtk::graphene::Point::new((x + dx) as f32, (y + dy) as f32);
+        let p = g.widget()?.compute_point(&canvas, &p)?;
+        Some((p.x() as f64, p.y() as f64))
+    });
+    {
+        let (at, from, pane) = (at.clone(), from.clone(), pane.clone());
+        drag.connect_drag_begin(move |g, _, _| {
+            g.set_state(gtk::EventSequenceState::Claimed);
+            if let Some(p) = at(g, 0.0, 0.0) {
+                from.set(p);
+                pane.add_css_class(DRAGGING);
+                begin();
+            }
+        });
+    }
+    drag.connect_drag_update(move |g, dx, dy| {
+        if let Some((x, y)) = at(g, dx, dy) {
+            let (x0, y0) = from.get();
+            update(x - x0, y - y0);
+        }
+    });
+    let pane = pane.clone();
+    drag.connect_drag_end(move |_, _, _| {
+        pane.remove_css_class(DRAGGING);
+        end();
+    });
+    widget.add_controller(drag);
+}
+
+/// Where a pane sits on the canvas. `Fixed::child_position` is off by the
+/// pane's border, which would shift it on every save.
+fn position(fixed: &gtk::Fixed, pane: &impl IsA<gtk::Widget>) -> (f64, f64) {
+    let (x, y) = fixed.child_transform(pane).map_or((0.0, 0.0), |t| t.to_translate());
+    (x.round() as f64, y.round() as f64)
 }
 
 fn grow(fixed: &gtk::Fixed, state: &CanvasState) {
@@ -237,8 +269,8 @@ fn grow(fixed: &gtk::Fixed, state: &CanvasState) {
 pub fn apply(view: &WorkspaceView, state: &CanvasState) {
     let Some(fixed) = view.canvas_fixed.borrow().clone() else { return };
     for (pane, w) in view.canvas_items.borrow().iter() {
-        if let Some(f) = state.frame(*pane) {
-            let (x, y) = fixed.child_position(w);
+        if let Some(f) = state.frame(*pane).filter(|_| !w.has_css_class(DRAGGING)) {
+            let (x, y) = position(&fixed, w);
             if (x, y) != (f.x, f.y) {
                 fixed.move_(w, f.x, f.y);
             }
