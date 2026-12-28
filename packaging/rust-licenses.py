@@ -10,7 +10,9 @@ text of their SPDX identifiers.
 import json, re, subprocess, sys
 from pathlib import Path
 
+# Arch ships no MIT or BSD text (each project writes its own), so those are here.
 SPDX = Path("/usr/share/licenses/spdx")
+SPDX_DIRS = (Path(__file__).resolve().parent / "spdx", SPDX, SPDX / "exceptions")
 
 
 def crates(manifest, only):
@@ -50,10 +52,8 @@ def texts(crate):
     authors = ", ".join(crate["authors"]) or "the crate's authors"
     out = [f"Copyright (c) {authors}. No licence file is shipped; the standard texts follow."]
     for i in ids:
-        f = SPDX / f"{i}.txt"
-        if not f.exists():
-            f = SPDX / "exceptions" / f"{i}.txt"
-        if not f.exists():
+        f = next((d / f"{i}.txt" for d in SPDX_DIRS if (d / f"{i}.txt").exists()), None)
+        if not f:
             sys.exit(f"rust-licenses: no standard text for {i} ({crate['name']})")
         out.append(f.read_text().strip())
     return out
