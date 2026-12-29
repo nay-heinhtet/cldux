@@ -1,0 +1,3 @@
+#!/bin/sh
+# `codex` on the check's PATH.
+FAKE_AGENT=codex exec "$(dirname "$(readlink -f "$0")")/../hibernation/fake-claude.sh" "$@"

@@ -8,12 +8,13 @@ mkdir -p "$store"
 hook() {
   [ -n "$CMUX_TUI_HOOK" ] || return 0
   printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"%s}' \
-    "$sid" "$1" "$PWD" "$store/$sid.log" "$2" | "$CMUX_TUI_HOOK" claude "$1" >/dev/null 2>&1
+    "$sid" "$1" "$PWD" "$store/$sid.log" "$2" | "$CMUX_TUI_HOOK" "${FAKE_AGENT:-claude}" "$1" >/dev/null 2>&1
 }
 # The server's claude wrapper puts its own flags first, so look everywhere.
 resume= fork= prev=
 for a in "$@"; do
-  [ "$prev" = --resume ] && resume=$a
+  # `claude --resume <id>`, `codex resume <id>`.
+  [ "$prev" = --resume ] || [ "$prev" = resume ] && resume=$a
   [ "$a" = --fork-session ] && fork=1
   prev=$a
 done

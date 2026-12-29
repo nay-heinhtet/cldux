@@ -14,18 +14,26 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 const SCROLLBACK_ROWS: u64 = 3000;
+/// Agents whose chats can be offered again after a rebuild.
+const RESUMABLE: [&str; 2] = ["claude", "codex"];
 
 /// What a rebuilt terminal runs: its saved history ($0, or /dev/null), then,
-/// when it held a chat ($1), a one-key offer to resume it, then the shell.
-/// A failed read (no input at all) never resumes.
+/// when it held a chat ($1, of agent $2), a one-key offer to resume it, then
+/// the shell. A failed read (no input at all) never resumes. Codex is often
+/// only on the PATH of an interactive shell (npm installs), hence `bash -ic`.
 const RESTORED_TAB: &str = r#"
 if [ "$0" != /dev/null ]; then cat -- "$0"; printf '\033[2m── restored after restart ──\033[0m\r\n'; fi
 if [ -n "$1" ]; then
-  printf 'Press Enter to resume this Claude chat, or any other key for a shell. '
+  if [ "$2" = codex ]; then name=Codex resume=resume; else name=Claude resume=--resume; fi
+  printf 'Press Enter to resume this %s chat, or any other key for a shell. ' "$name"
   if IFS= read -rsn1 key && [ -z "$key" ]; then
     printf '\n'
-    claude=$(command -v claude || echo "$HOME/.local/bin/claude")
-    if [ -x "$claude" ]; then "$claude" --resume "$1"; else printf 'claude was not found. Run: claude --resume %s\n' "$1"; fi
+    if [ "$2" = codex ]; then
+      agent=$(command -v codex || bash -ic 'command -v codex' 2>/dev/null)
+    else
+      agent=$(command -v claude || echo "$HOME/.local/bin/claude")
+    fi
+    if [ -x "$agent" ]; then "$agent" "$resume" "$1"; else printf '%s was not found. Run: %s %s %s\n' "$2" "$2" "$resume" "$1"; fi
   else
     printf '\n'
   fi
@@ -151,11 +159,12 @@ impl App {
             .args(["--session", &self.server.session, "agent", "list", "--json"])
             .output();
         let list = out.ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).unwrap_or_default();
-        for a in list.as_array().into_iter().flatten().filter(|a| a["extra"]["agent"] == "claude") {
+        for a in list.as_array().into_iter().flatten() {
+            let Some(agent) = a["extra"]["agent"].as_str().filter(|a| RESUMABLE.contains(a)) else { continue };
             if let (Some(t), Some(s)) = (a["terminal_id"].as_str(), a["extra"]["agent_session_id"].as_str())
                 && !s.is_empty()
             {
-                chats.insert(t.into(), Chat { agent: "claude".into(), session: s.into(), cwd: None });
+                chats.insert(t.into(), Chat { agent: agent.into(), session: s.into(), cwd: None });
             }
         }
         chats
@@ -359,7 +368,7 @@ impl App {
         for p in &saved.panes {
             let (Some(&new_pane), Some(&placeholder)) = (map.get(&p.id), first_surface.get(&p.id)) else { continue };
             for t in &p.tabs {
-                let chat = t.chat.as_ref().filter(|c| c.agent == "claude");
+                let chat = t.chat.as_ref().filter(|c| RESUMABLE.contains(&c.agent.as_str()));
                 let cwd = chat.and_then(|c| c.cwd.clone()).or_else(|| t.cwd.clone()).filter(|c| std::path::Path::new(c).is_dir());
                 let surface = if t.kind == "browser" {
                     let url = t.url.clone().unwrap_or_else(|| "about:blank".into());
@@ -368,8 +377,9 @@ impl App {
                     let file = t.terminal.as_ref().map(|o| dir.join(format!("{o}.ansi"))).filter(|f| f.is_file());
                     let history = file.map_or("/dev/null".into(), |f| f.to_string_lossy().into_owned());
                     let session = chat.map_or("", |c| c.session.as_str());
+                    let agent = chat.map_or("", |c| c.agent.as_str());
                     let script = format!("{RESTORED_TAB}{INTEGRATED_SHELL}");
-                    let mut params = json!({"pane": new_pane, "argv": ["/bin/bash", "-c", script, history, session]});
+                    let mut params = json!({"pane": new_pane, "argv": ["/bin/bash", "-c", script, history, session, agent]});
                     if let Some(c) = cwd {
                         params["cwd"] = json!(c);
                     }

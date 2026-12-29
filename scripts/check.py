@@ -263,7 +263,7 @@ def sandbox_env(root):
     for d in ("home/proj-a", "home/proj-b", "run", "bin"):
         (root / d).mkdir(parents=True)
     os.chmod(root / "run", 0o700)
-    for f in ("claude", "xdg-open"):
+    for f in ("claude", "codex", "xdg-open"):
         os.symlink(FIXTURES / f, root / "bin" / f)
     e = {k: v for k, v in os.environ.items() if not re.match(r"CLAUDE|ANTHROPIC|CMUX|CLDUX|XDG_|WAYLAND|DISPLAY|DBUS_", k)}
     e.update(HOME=str(home), XDG_RUNTIME_DIR=str(root / "run"), XDG_STATE_HOME=str(home / "state"),
@@ -341,6 +341,21 @@ def fake_reboot(box):
     except Fail as e:
         raise Fail(f"{e}\n{box.screen(offer)}")
     time.sleep(25)
+
+
+def codex_resume(box):
+    box.call("new-workspace")
+    time.sleep(3)
+    surface = box.tabs()[-1]["surface"]
+    box.call("send", surface=surface, text=f"cd {box.root}/home/proj-a && codex\n")
+    wait_for("the fake Codex chat did not start", lambda: "lighthouse" in box.screen(surface), 30)
+    sid = re.search(r"New session (\S+)", box.screen(surface)).group(1)
+    time.sleep(25)  # one periodic save
+    box.reboot()
+    box.start()
+    offer = wait_for("no offer to resume the Codex chat", lambda: box.surface_showing("resume this Codex chat"), 60)
+    box.call("send", surface=offer, text="\r")
+    wait_for("Enter did not resume the Codex chat", lambda: f"Resumed session {sid}" in box.screen(offer), 20)
 
 
 def late_server(box):
@@ -657,7 +672,7 @@ def names(bin_dir, server, work):
 
 CARRY = [data_carry_over]
 BLOCKING = [kill_app, kill_server, fake_reboot, late_server, wiped_state, previous_package, dock_survives,
-            window_close_asks, quit_asks]
+            window_close_asks, quit_asks, codex_resume]
 WARNING = [processes_after_quit, menu_actions]
 
 

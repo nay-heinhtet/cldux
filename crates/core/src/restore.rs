@@ -29,7 +29,7 @@ pub struct SavedTab {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub struct Chat {
-    /// "claude".
+    /// "claude" or "codex".
     pub agent: String,
     /// The agent's own id for the chat.
     pub session: String,
